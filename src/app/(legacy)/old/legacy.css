@@ -1,4 +1,5 @@
-@import "tailwindcss/index.css";
+/* Only scan the (legacy) group, so new-site classes never reach /old. */
+@import "tailwindcss/index.css" source("../");
 
 @theme inline {
   --color-background: var(--background);
