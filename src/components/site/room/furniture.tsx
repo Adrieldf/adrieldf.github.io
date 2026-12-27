@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { CarvedGlobe, PampasVase, RubiksCube } from "./ornaments";
 import { FIXED, ROOM, TV, WINDOW } from "./layout";
 import { createRandom, type RoomMaterials } from "./materials";
 import { Box, Instances, OCCLUDER, Pad, UNOCCLUDED, type Placement } from "./shapes";
@@ -59,7 +60,8 @@ export function Curtains({ m }: PartProps) {
   const drop = 2.12;
   const geometry = useMemo(() => curtainGeometry(0.46, drop), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
-  const x = -width / 2 + 0.05;
+  // Far enough out for the deepest fold to clear the window sill.
+  const x = -width / 2 + 0.062;
   const middle = (WINDOW.z0 + WINDOW.z1) / 2;
   return (
     <group>
@@ -122,7 +124,7 @@ export function Walls({ m }: PartProps) {
       <Box size={[thickness + 0.02, y1 - y0, 0.05]} at={[x, (y0 + y1) / 2, z0 + 0.025]} material={m.trim} />
       <Box size={[thickness + 0.02, y1 - y0, 0.05]} at={[x, (y0 + y1) / 2, z1 - 0.025]} material={m.trim} />
       <Box size={[0.05, y1 - y0, 0.04]} at={[x, (y0 + y1) / 2, middle]} material={m.trim} />
-      <Box size={[0.2, 0.03, span + 0.14]} at={[-width / 2 + 0.04, y0 - 0.01, middle]} material={m.trim} />
+      <Box size={[0.085, 0.03, span + 0.14]} at={[-width / 2 - 0.0175, y0 - 0.01, middle]} material={m.trim} />
     </group>
   );
 }
@@ -218,20 +220,6 @@ export function CoffeeTable({ m }: PartProps) {
   );
 }
 
-const driedStems: Placement[] = [];
-const driedHeads: Placement[] = [];
-for (let i = 0; i < 6; i++) {
-  const heading = i * 1.05 + 0.3;
-  const lean = 0.12 + (i % 3) * 0.1;
-  const along = (length: number): [number, number, number] => [
-    -0.96 + Math.sin(lean) * Math.sin(heading) * length,
-    0.7 + Math.cos(lean) * length,
-    Math.sin(lean) * Math.cos(heading) * length,
-  ];
-  driedStems.push({ at: along(0.21), turn: [lean, heading, 0] });
-  driedHeads.push({ at: along(0.46), scale: [0.019, 0.085, 0.019], turn: [lean, heading, 0] });
-}
-
 export function MediaUnit({ m }: PartProps) {
   const { x, z } = FIXED.media;
   return (
@@ -246,18 +234,7 @@ export function MediaUnit({ m }: PartProps) {
         </group>
       ))}
       <Box size={[0.8, 0.055, 0.09]} at={[0, 0.508, 0.06]} material={m.metal} />
-      <mesh position={[-0.96, 0.59, 0]} material={m.ceramic} castShadow>
-        <sphereGeometry args={[0.1, 28, 20]} />
-      </mesh>
-      <mesh position={[-0.96, 0.7, 0]} material={m.ceramic} castShadow>
-        <cylinderGeometry args={[0.034, 0.045, 0.08, 20, 1, true]} />
-      </mesh>
-      <Instances items={driedStems} material={m.linen}>
-        <cylinderGeometry args={[0.0035, 0.0035, 0.42, 6]} />
-      </Instances>
-      <Instances items={driedHeads} material={m.linen}>
-        <sphereGeometry args={[1, 10, 8]} />
-      </Instances>
+      <PampasVase m={m} at={[-0.93, 0.48, 0]} />
       {[0, 1, 2].map((i) => (
         <Box key={i} size={[0.24 - i * 0.02, 0.03, 0.17]} at={[0.8, 0.496 + i * 0.031, 0.02]} turn={[0, i * 0.14, 0]} material={i === 1 ? m.sofa : m.cushion} />
       ))}
@@ -282,6 +259,8 @@ const SHELF_COUNT = 5;
 const shelfBoards: Placement[] = Array.from({ length: SHELF_COUNT + 1 }, (_, i) => ({
   at: [0, 0.03 + (i * (SHELF_HEIGHT - 0.04)) / SHELF_COUNT, 0],
 }));
+/** Top of the middle board, where the ornaments stand. */
+const SHELF_TOP = 0.043 + (2 * (SHELF_HEIGHT - 0.04)) / SHELF_COUNT;
 const bookColours = ["#2746c4", "#d8cfbd", "#c98f5f", "#39424a", "#a9b6a0", "#efece4", "#7a5236", "#8f9db3"];
 
 const books: Placement[] = (() => {
@@ -320,9 +299,8 @@ export function Bookshelf({ m }: PartProps) {
       <Instances items={books} material={m.book}>
         <boxGeometry args={[1, 1, 1]} />
       </Instances>
-      <mesh position={[0.19, 0.91, 0.02]} material={m.ceramic} castShadow>
-        <sphereGeometry args={[0.085, 24, 18]} />
-      </mesh>
+      <RubiksCube m={m} at={[0.045, SHELF_TOP, 0.05]} />
+      <CarvedGlobe m={m} at={[0.24, SHELF_TOP, 0.02]} />
     </group>
   );
 }

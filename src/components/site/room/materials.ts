@@ -168,6 +168,12 @@ const plaster: Height = (u, v, noise) =>
   Math.sin(v * TAU * 5 + Math.sin(u * TAU * 3) * 1.7) * 0.1 +
   noise() * 0.14;
 
+/** Iron flecks burnt through a pale glaze. */
+const speckle: Height = (u, v, noise) => {
+  const fleck = noise();
+  return fleck > 0.975 ? 0.05 : 0.58 + fleck * 0.06;
+};
+
 interface Surface {
   /** Darkens walls and floor toward the edges where they meet, as bounced light would. */
   corner?: "wall" | "floor";
@@ -198,6 +204,7 @@ export function createMaterials() {
     weave: heightTexture(128, weave),
     grain: heightTexture(256, grain),
     plaster: heightTexture(128, plaster),
+    speckle: heightTexture(128, speckle),
   };
   const fabric = { map: textures.weave, repeats: 3.6, depth: 0.0026, tint: 0.6 };
   const wood = { map: textures.grain, repeats: 1.5, depth: 0.0005, tint: 0.42 };
@@ -306,6 +313,8 @@ export function createMaterials() {
     metal: make({ color: "#1f2326", roughness: 0.38, metalness: 0.6 }),
     brass: make({ color: "#b08a4e", roughness: 0.32, metalness: 0.85 }),
     ceramic: make({ color: "#e6e2d8", roughness: 0.35 }),
+    stoneware: make({ vertexColors: true, roughness: 0.5 }, { relief: { map: textures.speckle, repeats: 3.4, depth: 0.0006, tint: 0.9 } }),
+    straw: make({ color: "#d3b48a", roughness: 0.95, side: THREE.DoubleSide }),
     leaf: make({ color: "#3f6440", roughness: 0.5, side: THREE.DoubleSide }),
     soil: make({ color: "#33271f" }),
     book: make({ color: "#ffffff", roughness: 0.8 }),
