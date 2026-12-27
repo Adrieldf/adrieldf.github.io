@@ -12,7 +12,7 @@ export function createRandom(seed: number) {
 
 type Paint = (context: CanvasRenderingContext2D, width: number, height: number) => void;
 
-function paintTexture(width: number, height: number, paint: Paint, repeat?: [number, number]) {
+function paintTexture(width: number, height: number, paint: Paint) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -21,57 +21,65 @@ function paintTexture(width: number, height: number, paint: Paint, repeat?: [num
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
-  if (repeat) {
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(...repeat);
-  }
   return texture;
 }
 
+/** Herringbone oak. Drawn in centimetres over the 520 x 440 cm floor. */
 const paintFloor: Paint = (c, w, h) => {
   const random = createRandom(7);
-  // Drawn in 1536 x 1300 units, whatever the texture size.
-  c.scale(w / 1536, h / 1300);
-  w = 1536;
-  h = 1300;
-  const rows = 14;
-  const rowHeight = h / rows;
-  for (let row = 0; row < rows; row++) {
-    let x = -random() * 340;
-    while (x < w) {
-      const length = 300 + random() * 260;
-      c.fillStyle = `hsl(${29 + random() * 5} ${30 + random() * 8}% ${59 + random() * 9}%)`;
-      c.fillRect(x, row * rowHeight, length, rowHeight);
-      c.strokeStyle = "rgba(84, 56, 30, 0.10)";
-      c.lineWidth = 1;
-      for (let grain = 0; grain < 7; grain++) {
-        const y = row * rowHeight + random() * rowHeight;
-        c.beginPath();
-        c.moveTo(x, y);
-        c.bezierCurveTo(x + length * 0.3, y + random() * 5 - 2.5, x + length * 0.6, y + random() * 5 - 2.5, x + length, y);
-        c.stroke();
-      }
-      c.strokeStyle = "rgba(60, 38, 20, 0.42)";
-      c.lineWidth = 1.6;
-      c.strokeRect(x, row * rowHeight, length, rowHeight);
-      x += length;
+  const long = 52;
+  const wide = 10.4;
+  c.scale(w / 520, h / 440);
+  c.fillStyle = "#4a3222";
+  c.fillRect(0, 0, 520, 440);
+  c.translate(260, 220);
+  c.rotate(Math.PI / 4);
+  const plank = (x: number, y: number, along: boolean) => {
+    c.save();
+    c.translate(x, y);
+    if (!along) c.transform(0, 1, 1, 0, 0, 0);
+    c.fillStyle = `hsl(${27 + random() * 6} ${31 + random() * 9}% ${49 + random() * 13}%)`;
+    c.fillRect(0.12, 0.12, long - 0.24, wide - 0.24);
+    c.lineWidth = 0.22;
+    for (let grain = 0; grain < 5; grain++) {
+      const at = 0.8 + random() * (wide - 1.6);
+      c.strokeStyle = `rgba(70, 42, 20, ${0.08 + random() * 0.14})`;
+      c.beginPath();
+      c.moveTo(0.3, at);
+      c.bezierCurveTo(long * 0.3, at + random() * 2.4 - 1.2, long * 0.7, at + random() * 2.4 - 1.2, long - 0.3, at);
+      c.stroke();
+    }
+    c.restore();
+  };
+  const ratio = long / wide;
+  for (let row = -48; row < 48; row++) {
+    for (let set = -7; set < 7; set++) {
+      const x = row * wide + set * long * 2;
+      const y = row * wide;
+      if (Math.abs(x + y) / Math.SQRT2 > 300 || Math.abs(x - y) / Math.SQRT2 > 380) continue;
+      plank(x, y, true);
+      plank(x + long, y - (ratio - 1) * wide, false);
     }
   }
 };
 
 const paintRug: Paint = (c, w, h) => {
-  const random = createRandom(3);
-  c.fillStyle = "#ddd8ca";
+  c.fillStyle = "#cfc8b8";
   c.fillRect(0, 0, w, h);
-  c.strokeStyle = "#5c6b86";
-  c.lineWidth = 7;
-  c.strokeRect(34, 34, w - 68, h - 68);
-  c.lineWidth = 2.5;
-  c.strokeRect(50, 50, w - 100, h - 100);
-  for (let i = 0; i < 9000; i++) {
-    c.fillStyle = random() > 0.5 ? "rgba(255,255,255,0.10)" : "rgba(60,50,30,0.07)";
-    c.fillRect(random() * w, random() * h, 3, 1);
-  }
+  c.fillStyle = "#bdb4a1";
+  for (let y = 0; y < h; y += 6) c.fillRect(0, y, w, 2);
+  c.strokeStyle = "#33447e";
+  c.lineWidth = w * 0.012;
+  c.strokeRect(w * 0.045, w * 0.045, w * 0.91, h - w * 0.09);
+  // Two arcs that echo the print on the wall.
+  c.fillStyle = "#33447e";
+  c.beginPath();
+  c.arc(w * 0.7, h * 0.94, w * 0.17, Math.PI, 0);
+  c.fill();
+  c.fillStyle = "#b9835a";
+  c.beginPath();
+  c.arc(w * 0.3, h * 0.06, w * 0.12, 0, Math.PI);
+  c.fill();
 };
 
 const paintArt: Paint = (c, w, h) => {
@@ -89,6 +97,17 @@ const paintArt: Paint = (c, w, h) => {
   c.fillRect(w * 0.18, h * 0.64, w * 0.64, h * 0.014);
 };
 
+/** Light spilling into the air around the lamp. */
+const paintGlow: Paint = (c, w, h) => {
+  const glow = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  glow.addColorStop(0, "rgba(255,255,255,0.9)");
+  glow.addColorStop(0.25, "rgba(255,255,255,0.32)");
+  glow.addColorStop(0.6, "rgba(255,255,255,0.06)");
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = glow;
+  c.fillRect(0, 0, w, h);
+};
+
 /** A soft dark patch that grounds furniture where it meets the floor. */
 const paintContact: Paint = (c, w, h) => {
   c.shadowColor = "#000";
@@ -98,90 +117,193 @@ const paintContact: Paint = (c, w, h) => {
   c.fillRect(w * 0.24 - w * 2, h * 0.24, w * 0.52, h * 0.52);
 };
 
-const paintWeave: Paint = (c, w, h) => {
-  const random = createRandom(11);
-  c.fillStyle = "#f4f4f4";
-  c.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 4) {
-    for (let x = 0; x < w; x += 4) {
-      const shade = 205 + random() * 50;
-      c.fillStyle = `rgb(${shade} ${shade} ${shade})`;
-      c.fillRect(x + ((y / 4) % 2) * 2, y, 3, 3);
+/** Height maps, tileable, used for both shading and surface relief. Values run 0 to 1. */
+type Height = (u: number, v: number, noise: () => number) => number;
+
+function heightTexture(size: number, height: Height) {
+  const noise = createRandom(11);
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const value = Math.max(0, Math.min(255, height(x / size, y / size, noise) * 255));
+      data.fill(value, (y * size + x) * 4, (y * size + x) * 4 + 4);
     }
   }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const TAU = Math.PI * 2;
+/** Yarns passing over and under each other. */
+const weave: Height = (u, v, noise) => {
+  const over = Math.sin(u * TAU * 16) * Math.sin(v * TAU * 16) > 0;
+  const yarn = Math.abs(Math.sin((over ? v : u) * TAU * 16));
+  return 0.3 + yarn * 0.5 + noise() * 0.2;
 };
+/** Long grain that wanders along u. */
+const grain: Height = (u, v, noise) => {
+  const drift = Math.sin(u * TAU) * 0.018 + Math.sin(u * TAU * 2 + 1.3) * 0.008;
+  const rings = Math.sin((v + drift) * TAU * 9 + Math.sin(v * TAU * 3) * 2.2);
+  const fine = Math.sin((v + drift * 0.6) * TAU * 41);
+  return 0.6 + rings * 0.2 + fine * 0.1 + noise() * 0.1;
+};
+/** Trowelled plaster: broad, faint unevenness. */
+const plaster: Height = (u, v, noise) =>
+  0.55 +
+  Math.sin(u * TAU * 3 + Math.sin(v * TAU * 2) * 2) * 0.12 +
+  Math.sin(v * TAU * 5 + Math.sin(u * TAU * 3) * 1.7) * 0.1 +
+  noise() * 0.14;
+
+interface Surface {
+  /** Darkens walls and floor toward the edges where they meet, as bounced light would. */
+  corner?: "wall" | "floor";
+  relief?: { map: THREE.Texture; repeats: number; depth: number; tint: number; upright?: boolean };
+}
+
+const CORNERS = {
+  none: "1.0",
+  wall: "mix(0.7, 1.0, smoothstep(0.0, 1.0, max(vWash.x + 2.6, vWash.z + 2.2))) * mix(0.8, 1.0, smoothstep(0.0, 0.6, vWash.y))",
+  floor: "mix(0.6, 1.0, smoothstep(0.0, 0.9, vWash.x + 2.6)) * mix(0.6, 1.0, smoothstep(0.0, 0.9, vWash.z + 2.2))",
+} as const;
 
 /**
  * Every surface starts as white card and is washed with its real colour from the window
- * side across the room. One shared uniform drives it, so the intro costs nothing afterwards.
+ * side across the room. Relief is projected from three sides at a fixed real-world scale,
+ * so weave and grain stay the same size on a cushion and on a two-metre sofa.
  */
 export function createMaterials() {
   const reveal = { value: 0 };
   const card = { value: new THREE.Color("#f1f2ef") };
   const textures = {
     floor: paintTexture(1024, 866, paintFloor),
-    rug: paintTexture(768, 600, paintRug),
+    rug: paintTexture(512, 400, paintRug),
     art: paintTexture(320, 440, paintArt),
     contact: paintTexture(128, 128, paintContact),
-    weave: paintTexture(128, 128, paintWeave, [3, 3]),
+    glow: paintTexture(128, 128, paintGlow),
+    weave: heightTexture(128, weave),
+    grain: heightTexture(256, grain),
+    plaster: heightTexture(128, plaster),
   };
+  const fabric = { map: textures.weave, repeats: 3.6, depth: 0.0026, tint: 0.6 };
+  const wood = { map: textures.grain, repeats: 1.5, depth: 0.0005, tint: 0.42 };
 
-  /** `corners` darkens walls and floor toward the edges where they meet, as bounced light would. */
-  const corners = {
-    none: "1.0",
-    wall: "mix(0.8, 1.0, smoothstep(0.0, 0.9, max(vWash.x + 2.6, vWash.z + 2.2))) * mix(0.86, 1.0, smoothstep(0.0, 0.5, vWash.y))",
-    floor: "mix(0.72, 1.0, smoothstep(0.0, 0.8, vWash.x + 2.6)) * mix(0.72, 1.0, smoothstep(0.0, 0.8, vWash.z + 2.2))",
-  };
-  const make = (options: THREE.MeshStandardMaterialParameters, shade: keyof typeof corners = "none") => {
+  const make = (options: THREE.MeshStandardMaterialParameters, { corner, relief }: Surface = {}) => {
     const material = new THREE.MeshStandardMaterial({ roughness: 0.85, ...options });
+    const uniforms = {
+      uReveal: reveal,
+      uCard: card,
+      uRelief: { value: relief?.map ?? null },
+      uReliefSize: { value: new THREE.Vector3(relief?.repeats, relief?.depth, relief?.tint) },
+    };
+    if (relief) material.defines = { ...material.defines, RELIEF: "", ...(relief.upright && { UPRIGHT: "" }) };
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.uReveal = reveal;
-      shader.uniforms.uCard = card;
+      Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vWash;")
+        .replace("#include <common>", "#include <common>\nvarying vec3 vWash;\nvarying vec3 vSpot;\nvarying vec3 vFacing;")
         .replace(
           "#include <project_vertex>",
           `#include <project_vertex>
           vec4 washPosition = vec4(transformed, 1.0);
+          vFacing = normal;
           #ifdef USE_INSTANCING
             washPosition = instanceMatrix * washPosition;
+            vFacing = mat3(instanceMatrix) * normal;
           #endif
+          vSpot = washPosition.xyz;
           vWash = (modelMatrix * washPosition).xyz;`,
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vWash;\nuniform float uReveal;\nuniform vec3 uCard;")
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying vec3 vWash;
+          varying vec3 vSpot;
+          varying vec3 vFacing;
+          uniform float uReveal;
+          uniform vec3 uCard;
+          #ifdef RELIEF
+            uniform sampler2D uRelief;
+            uniform vec3 uReliefSize;
+            float reliefAt() {
+              vec3 sides = pow(abs(normalize(vFacing)), vec3(6.0));
+              sides /= sides.x + sides.y + sides.z;
+              vec3 p = vSpot * uReliefSize.x;
+              #ifdef UPRIGHT
+                return texture2D(uRelief, p.yz).r * sides.x + texture2D(uRelief, p.xz).r * sides.y + texture2D(uRelief, p.yx).r * sides.z;
+              #else
+                return texture2D(uRelief, p.zy).r * sides.x + texture2D(uRelief, p.xz).r * sides.y + texture2D(uRelief, p.xy).r * sides.z;
+              #endif
+            }
+          #endif`,
+        )
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
           float washEdge = uReveal * 9.0 - (vWash.x + 2.7) - (2.6 - vWash.y) * 0.5;
-          diffuseColor.rgb = mix(uCard, diffuseColor.rgb, smoothstep(0.0, 1.6, washEdge));
-          diffuseColor.rgb *= ${corners[shade]};`,
+          float washed = smoothstep(0.0, 1.6, washEdge);
+          #ifdef RELIEF
+            float relief = reliefAt();
+            diffuseColor.rgb *= 1.0 + (relief - 0.6) * uReliefSize.z;
+          #endif
+          diffuseColor.rgb = mix(uCard, diffuseColor.rgb, washed) * ${CORNERS[corner ?? "none"]};`,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `#include <normal_fragment_maps>
+          #ifdef RELIEF
+            vec3 reliefX = dFdx(-vViewPosition);
+            vec3 reliefY = dFdy(-vViewPosition);
+            vec3 across = cross(reliefY, normal);
+            vec3 down = cross(normal, reliefX);
+            float facing = dot(reliefX, across) * faceDirection;
+            float lift = relief * uReliefSize.y * washed;
+            normal = normalize(abs(facing) * normal - sign(facing) * (dFdx(lift) * across + dFdy(lift) * down));
+          #endif`,
         );
     };
-    material.customProgramCacheKey = () => `wash-${shade}`;
+    material.customProgramCacheKey = () => `wash-${corner}`;
     return material;
   };
 
   const materials = {
-    wall: make({ color: WALL_COLOURS[0].hex, roughness: 0.95 }, "wall"),
-    trim: make({ color: "#f3f2ed", roughness: 0.6 }),
+    wall: make({ color: WALL_COLOURS[0].hex, roughness: 0.94 }, { corner: "wall", relief: { map: textures.plaster, repeats: 0.9, depth: 0.004, tint: 0.1 } }),
+    trim: make({ color: "#efede6", roughness: 0.55 }),
     cut: make({ color: "#23282c", roughness: 0.9 }),
-    floor: make({ map: textures.floor, roughness: 0.62 }, "floor"),
-    slab: make({ color: "#b9b6ab" }),
-    rug: make({ map: textures.rug, roughness: 1 }),
-    sofa: make({ color: SOFA_FABRICS[0].hex, map: textures.weave, roughness: 0.95 }),
-    chair: make({ color: "#d8cfbd", map: textures.weave, roughness: 0.95 }),
-    cushion: make({ color: "#d3a27a", map: textures.weave, roughness: 0.95 }),
-    walnut: make({ color: "#7a5236", roughness: 0.5 }),
-    oak: make({ color: "#c79f70", roughness: 0.55 }),
-    metal: make({ color: "#25292c", roughness: 0.42, metalness: 0.5 }),
-    ceramic: make({ color: "#eceae3", roughness: 0.4 }),
-    leaf: make({ color: "#4c6b46", roughness: 0.7, side: THREE.DoubleSide }),
-    soil: make({ color: "#3f3128" }),
+    floor: make({ map: textures.floor, bumpMap: textures.floor, bumpScale: 0.9, roughness: 0.42 }, { corner: "floor" }),
+    slab: make({ color: "#a9a69b" }),
+    rug: make({ map: textures.rug, roughness: 1 }, { relief: { ...fabric, repeats: 4, depth: 0.003, tint: 0.7 } }),
+    sofa: make({ color: SOFA_FABRICS[0].hex, roughness: 0.9 }, { relief: fabric }),
+    chair: make({ color: "#cfc4af", roughness: 0.95 }, { relief: { ...fabric, repeats: 2.8, depth: 0.0042 } }),
+    cushion: make({ color: "#c98a5c", roughness: 0.92 }, { relief: fabric }),
+    linen: make({ color: "#d9d3c5", roughness: 1, side: THREE.DoubleSide }, { relief: { ...fabric, tint: 0.3 } }),
+    walnut: make({ color: "#74492e", roughness: 0.48 }, { relief: wood }),
+    slats: make({ color: "#7d5136", roughness: 0.5 }, { relief: { ...wood, upright: true } }),
+    oak: make({ color: "#c0935f", roughness: 0.5 }, { relief: wood }),
+    oakUpright: make({ color: "#c0935f", roughness: 0.5 }, { relief: { ...wood, upright: true } }),
+    metal: make({ color: "#1f2326", roughness: 0.38, metalness: 0.6 }),
+    brass: make({ color: "#b08a4e", roughness: 0.32, metalness: 0.85 }),
+    ceramic: make({ color: "#e6e2d8", roughness: 0.35 }),
+    leaf: make({ color: "#3f6440", roughness: 0.5, side: THREE.DoubleSide }),
+    soil: make({ color: "#33271f" }),
     book: make({ color: "#ffffff", roughness: 0.8 }),
     art: make({ map: textures.art, roughness: 0.8 }),
-    contact: new THREE.MeshBasicMaterial({ map: textures.contact, transparent: true, opacity: 0.55, depthWrite: false }),
-    shade: make({ color: "#f4ead6", emissive: "#ffc98a", emissiveIntensity: 0, side: THREE.DoubleSide }),
+    contact: new THREE.MeshBasicMaterial({ map: textures.contact, transparent: true, opacity: 0.6, depthWrite: false }),
+    shade: make({ color: "#efe2c8", emissive: "#ffb765", emissiveIntensity: 0, side: THREE.DoubleSide }),
+    halo: new THREE.SpriteMaterial({
+      map: textures.glow,
+      color: "#ff9d4a",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    }),
   };
 
   return {

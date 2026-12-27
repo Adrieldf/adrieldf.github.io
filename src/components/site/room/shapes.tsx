@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export type Position = [number, number, number];
 
@@ -10,19 +9,46 @@ interface BoxProps {
   at?: Position;
   turn?: Position;
   material: THREE.Material;
-  /** Corner radius for upholstery. Joinery leaves it out and gets a plain, cheap box. */
-  soft?: number;
 }
 
-export function Box({ size, at, turn, material, soft = 0 }: BoxProps) {
+/** Joinery: a plain box. */
+
+export function Box({ size, at, turn, material }: BoxProps) {
   const [width, height, depth] = size;
-  const geometry = useMemo(
-    () =>
-      soft
-        ? new RoundedBoxGeometry(width, height, depth, soft > 0.02 ? 3 : 1, soft)
-        : new THREE.BoxGeometry(width, height, depth),
-    [width, height, depth, soft],
+  return (
+    <mesh material={material} position={at} rotation={turn} castShadow receiveShadow>
+      <boxGeometry args={[width, height, depth]} />
+    </mesh>
   );
+}
+
+const PAD_STEPS = 9;
+
+/**
+ * Upholstery: a superellipsoid, so faces swell the way stuffing does instead of staying flat.
+ * `firm` sets how boxy it is: about 3.5 for a loose cushion, 9 or more for a tight frame.
+ */
+function padGeometry([width, height, depth]: Position, firm: number) {
+  const geometry = new THREE.BoxGeometry(2, 2, 2, PAD_STEPS, PAD_STEPS, PAD_STEPS);
+  const { position, normal } = geometry.attributes;
+  const p = new THREE.Vector3();
+  // Spread the grid toward the edges, where the shape curves most.
+  const spread = (t: number) => Math.sin((t * Math.PI) / 2);
+  const slope = (t: number, half: number) => (Math.sign(t) * Math.pow(Math.abs(t), firm - 1)) / half;
+  for (let i = 0; i < position.count; i++) {
+    p.set(spread(position.getX(i)), spread(position.getY(i)), spread(position.getZ(i)));
+    const reach = Math.pow(Math.abs(p.x) ** firm + Math.abs(p.y) ** firm + Math.abs(p.z) ** firm, 1 / firm);
+    p.divideScalar(reach);
+    position.setXYZ(i, (p.x * width) / 2, (p.y * height) / 2, (p.z * depth) / 2);
+    p.set(slope(p.x, width), slope(p.y, height), slope(p.z, depth)).normalize();
+    normal.setXYZ(i, p.x, p.y, p.z);
+  }
+  return geometry;
+}
+
+export function Pad({ size, at, turn, material, firm = 9 }: BoxProps & { firm?: number }) {
+  const [width, height, depth] = size;
+  const geometry = useMemo(() => padGeometry([width, height, depth], firm), [width, height, depth, firm]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh geometry={geometry} material={material} position={at} rotation={turn} castShadow receiveShadow />;
 }
@@ -37,16 +63,19 @@ export interface Placement {
 interface InstancesProps {
   items: Placement[];
   material: THREE.Material;
-  children: ReactNode;
+  /** Either a ready geometry or a geometry element as the child. */
+  geometry?: THREE.BufferGeometry;
+  children?: ReactNode;
 }
 
 /** One draw call for repeated parts: legs, shelves, books, leaves. */
-export function Instances({ items, material, children }: InstancesProps) {
+export function Instances({ items, material, geometry, children }: InstancesProps) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
     const dummy = new THREE.Object3D();
+    dummy.rotation.order = "YXZ"; // turn = lean, then heading
     const colour = new THREE.Color();
     items.forEach((item, index) => {
       dummy.position.set(...item.at);
@@ -61,7 +90,7 @@ export function Instances({ items, material, children }: InstancesProps) {
     mesh.computeBoundingSphere();
   }, [items]);
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} material={material} castShadow receiveShadow>
+    <instancedMesh ref={ref} args={[geometry, undefined, items.length]} material={material} castShadow receiveShadow>
       {children}
     </instancedMesh>
   );

@@ -20,9 +20,9 @@ export type Theme = "day" | "night";
 
 const THEME_EVENT = "themechange";
 
-const readTheme = (): Theme => (document.documentElement.dataset.theme === "night" ? "night" : "day");
+const readTheme = (): Theme => (document.documentElement.dataset.theme === "day" ? "day" : "night");
 
-/** The theme lives on <html data-theme>, set before first paint by the script in the layout. */
+/** Night is the default. The theme lives on <html data-theme>; the layout's script restores a saved choice. */
 export function useTheme(): [Theme, (next: Theme) => void] {
   const theme = useSyncExternalStore<Theme>(
     (onChange) => {
@@ -30,7 +30,7 @@ export function useTheme(): [Theme, (next: Theme) => void] {
       return () => window.removeEventListener(THEME_EVENT, onChange);
     },
     readTheme,
-    () => "day",
+    () => "night",
   );
   const setTheme = (next: Theme) => {
     document.documentElement.dataset.theme = next;

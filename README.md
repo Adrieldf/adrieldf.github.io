@@ -1,11 +1,14 @@
 # Adrieldf Portfolio
 
-Welcome to my personal portfolio website! This project serves as a digital showcase of my work, skills, and experiences. It is built using modern web development technologies including **Next.js**, **Three.js** (via React Three Fiber), and **Framer Motion** to deliver a sleek, interactive, and visually engaging experience.
+My personal portfolio: a static Next.js site with a real-time 3D living room built in **Three.js** (via React Three Fiber).
+
+- Text, projects and links live in `src/content/site.ts`.
+- The new site is in `src/app/(site)` and `src/components/site`.
+- The previous version is kept at `/old`, in `src/app/(legacy)`, with its own layout and styles.
 
 ## 📸 Preview
 
-<!-- Replace the image path below with your actual project screenshot -->
-![Portfolio Screenshot](./public/portfolioscreenshot.png)
+![Portfolio Screenshot](./src/app/(site)/opengraph-image.png)
 
 ## 🚀 How to Run Locally
 

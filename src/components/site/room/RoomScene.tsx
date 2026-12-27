@@ -10,6 +10,7 @@ import {
   Armchair,
   Bookshelf,
   CoffeeTable,
+  Curtains,
   Floor,
   FloorLamp,
   LAMP_HEAD_HEIGHT,
@@ -83,6 +84,8 @@ export interface RoomSceneProps {
 }
 
 const INTRO_LENGTH = 2.5;
+/** The room is built in this many short tasks, so the page stays responsive meanwhile. */
+const BUILD_STAGES = 5;
 const ACCENT = { day: "#1f3fd6", night: "#9db0ff" } as const;
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const mix = THREE.MathUtils.lerp;
@@ -315,6 +318,9 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
   const fill = useRef<THREE.DirectionalLight>(null);
   const sky = useRef<THREE.HemisphereLight>(null);
   const lamp = useRef<THREE.PointLight>(null);
+  const pool = useRef<THREE.SpotLight>(null);
+  const shelf = useRef<THREE.PointLight>(null);
+  const ceiling = useRef<THREE.Mesh>(null);
   const glow = useRef<THREE.PointLight>(null);
   const blend = useRef(theme === "night" ? 1 : 0);
 
@@ -335,16 +341,25 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
 
   useFrame((state, delta) => {
     if (!sun.current || !fill.current || !sky.current || !lamp.current || !glow.current) return;
+    if (!pool.current || !shelf.current || !ceiling.current) return;
     blend.current = damp(blend.current, theme === "night" ? 1 : 0, reducedMotion ? 1000 : 4, Math.min(delta, 0.05));
     const night = blend.current;
     const arrive = THREE.MathUtils.smoothstep(clock.current, 1.5, INTRO_LENGTH);
-    sun.current.intensity = mix(4.6, 0.28, night) * mix(0.25, 1, arrive);
+    // Day pours in over the cut walls. At night an unseen ceiling lets the moon in by the window only.
+    const roofed = night > 0.5;
+    if (ceiling.current.castShadow !== roofed) {
+      ceiling.current.castShadow = roofed;
+      state.gl.shadowMap.needsUpdate = true;
+    }
+    sun.current.intensity = mix(4.6, 5, night) * mix(0.25, 1, arrive);
     sun.current.color.set("#ffe9cc").lerp(moon, night);
-    fill.current.intensity = mix(0.75, 0.16, night);
-    sky.current.intensity = mix(mix(lite ? 3 : 1.5, lite ? 2.7 : 0.55, arrive), lite ? 0.5 : 0.14, night);
-    lamp.current.intensity = night * arrive * 9;
-    glow.current.intensity = night * arrive * 1.6;
-    state.scene.environmentIntensity = mix(0.5, 0.13, night);
+    fill.current.intensity = mix(0.75, 0.3, night);
+    sky.current.intensity = mix(mix(lite ? 3 : 1.5, lite ? 2.7 : 0.55, arrive), lite ? 0.62 : 0.24, night);
+    lamp.current.intensity = night * arrive * 4.2;
+    pool.current.intensity = night * arrive * 21;
+    glow.current.intensity = night * arrive * 4.6;
+    shelf.current.intensity = night * arrive * 0.9;
+    state.scene.environmentIntensity = mix(0.5, 0.17, night);
   });
 
   const mapSize = lite ? 1024 : 2048;
@@ -361,16 +376,39 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
         shadow-radius={lite ? 3 : 5}
         shadow-blurSamples={14}
       >
-        <orthographicCamera attach="shadow-camera" args={[-4.2, 4.2, 3.6, -3.6, 1, 14]} />
+        <orthographicCamera attach="shadow-camera" args={[-5.2, 5.2, 4.8, -4.8, 0.5, 16]} />
       </directionalLight>
       <directionalLight ref={fill} position={[5, 4, 7]} color="#f4f2ff" />
       <pointLight ref={lamp} position={[FIXED.lamp.x + 0.1, LAMP_HEAD_HEIGHT, FIXED.lamp.z + 0.12]} color="#ffb870" decay={1.8} />
-      <pointLight ref={glow} position={[TV.center[0], TV.center[1], TV.center[2] + 0.6]} color="#8fa6ff" decay={2} />
+      {/* The same lamp again, aimed across the room so the furniture throws shadows. */}
+      <spotLight
+        ref={pool}
+        position={[FIXED.lamp.x + 0.05, LAMP_HEAD_HEIGHT + 0.35, FIXED.lamp.z + 0.05]}
+        target-position={[0.35, 0, 0.55]}
+        color="#ffb87a"
+        angle={1.02}
+        penumbra={0.9}
+        decay={1.7}
+        castShadow={!lite}
+        shadow-mapSize={[1024, 1024]}
+        shadow-camera-near={0.4}
+        shadow-camera-far={8}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+        shadow-radius={6}
+        shadow-blurSamples={12}
+      />
+      <pointLight ref={glow} position={[TV.center[0], TV.center[1], TV.center[2] + 0.3]} color="#6f8bff" decay={1.9} distance={4.5} />
+      <pointLight ref={shelf} position={[FIXED.shelf.x - 0.1, 1.5, FIXED.shelf.z + 0.42]} color="#ffbd80" decay={2} distance={2.4} />
+      <mesh ref={ceiling} position={[0, ROOM.height + 0.05, 1.7]}>
+        <boxGeometry args={[ROOM.width + 0.6, 0.05, ROOM.depth + 4]} />
+        <meshBasicMaterial colorWrite={false} depthWrite={false} />
+      </mesh>
     </>
   );
 }
 
-const moon = new THREE.Color("#8ea6ff");
+const moon = new THREE.Color("#7f9bff");
 const lit = new THREE.Color("#ffffff");
 const off = new THREE.Color("#0b0d10");
 
@@ -383,6 +421,7 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
   const walls = useRef<THREE.Group>(null);
   const told = useRef({ ready: false, settled: false });
   const pace = useRef({ frames: 0, time: 0 });
+  const introFrame = useRef(0);
   const invalidate = useThree((state) => state.invalidate);
   const colours = useMemo(() => {
     const find = <T extends { id: string }>(list: readonly T[], id: string) => list.find((item) => item.id === id) ?? list[0];
@@ -396,9 +435,18 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
 
   useEffect(() => () => materials.dispose(), [materials]);
 
+  const [stage, setStage] = useState(0);
+  const built = stage === BUILD_STAGES;
+  useEffect(() => {
+    if (built) return;
+    const timer = setTimeout(() => setStage(stage + 1));
+    return () => clearTimeout(timer);
+  }, [stage, built]);
+
   // Compile shaders off the main thread before the first frame, so a first visit never freezes.
   const { gl, scene, camera } = useThree();
   useEffect(() => {
+    if (!built) return;
     let live = true;
     const prepare = async () => {
       await gl.compileAsync(scene, camera).catch(() => undefined);
@@ -414,7 +462,7 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
     return () => {
       live = false;
     };
-  }, [gl, scene, camera, materials, onCompiled]);
+  }, [built, gl, scene, camera, materials, onCompiled]);
 
   // With reduced motion frames are drawn on demand, so ask for one when anything changes.
   useEffect(() => invalidate(), [invalidate, theme, wall, sofa, spots, arranging, selected, active]);
@@ -423,7 +471,12 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
     const step = Math.min(delta, 0.05);
     const time = (clock.current += step);
     const moving = time < INTRO_LENGTH + 0.2;
-    if (moving || !told.current.ready || reducedMotion) state.gl.shadowMap.needsUpdate = true;
+    // Phones refresh the shadows on every third frame of the intro, then once it has finished.
+    const landed = moving && time + step >= INTRO_LENGTH + 0.2;
+    introFrame.current += 1;
+    if (landed || !told.current.ready || reducedMotion || (moving && (!lite || introFrame.current % 3 === 0))) {
+      state.gl.shadowMap.needsUpdate = true;
+    }
 
     if (walls.current) walls.current.scale.y = Math.max(0.001, 1 - Math.pow(1 - Math.min(1, time / 0.8), 4));
     materials.reveal.value = THREE.MathUtils.smoothstep(time, 1.35, INTRO_LENGTH);
@@ -432,7 +485,8 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
     materials.wall.color.lerp(colours.wall, blend);
     materials.sofa.color.lerp(colours.sofa, blend);
     materials.sofa.roughness = mix(materials.sofa.roughness, colours.sofaRoughness, blend);
-    materials.shade.emissiveIntensity = damp(materials.shade.emissiveIntensity, theme === "night" ? 1.5 : 0, speed, step);
+    materials.shade.emissiveIntensity = damp(materials.shade.emissiveIntensity, theme === "night" ? 1.7 : 0, speed, step);
+    materials.halo.opacity = damp(materials.halo.opacity, theme === "night" ? 0.42 : 0, speed, step) * THREE.MathUtils.smoothstep(time, 1.6, INTRO_LENGTH);
     screen.color.copy(off).lerp(lit, THREE.MathUtils.smoothstep(time, 2, INTRO_LENGTH));
 
     if (!told.current.ready) {
@@ -460,39 +514,60 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
     <>
       <CameraRig link={link} reducedMotion={reducedMotion} />
       <Lighting theme={theme} lite={lite} reducedMotion={reducedMotion} clock={clock} />
-      <Floor m={materials} />
-      <group ref={walls}>
-        <Walls m={materials} />
-      </group>
-      <Drop clock={clock} delay={0.5}>
-        <Rug m={materials} />
-      </Drop>
-      <Drop clock={clock} delay={0.6}>
-        <Sofa m={materials} />
-      </Drop>
-      <Drop clock={clock} delay={0.75}>
-        <MediaUnit m={materials} />
-      </Drop>
-      <Drop clock={clock} delay={0.85}>
-        <Bookshelf m={materials} />
-      </Drop>
-      <Drop clock={clock} delay={0.95}>
-        <Television m={materials} screen={screen} />
-        <WallArt m={materials} />
-      </Drop>
-      <Drop clock={clock} delay={1.05}>
-        <FloorLamp m={materials} />
-      </Drop>
-      <Drop clock={clock} delay={1.15}>
-        <Plant m={materials} />
-      </Drop>
-      {PIECE_IDS.map((id, index) => (
-        <Drop key={id} clock={clock} delay={1.05 + index * 0.15}>
-          <Movable id={id} props={props} clock={clock}>
-            {id === "armchair" ? <Armchair m={materials} /> : <CoffeeTable m={materials} />}
-          </Movable>
-        </Drop>
-      ))}
+      {stage >= 1 && (
+        <>
+          <Floor m={materials} />
+          <group ref={walls}>
+            <Walls m={materials} />
+          </group>
+        </>
+      )}
+      {stage >= 2 && (
+        <>
+          <Drop clock={clock} delay={0.5}>
+            <Rug m={materials} />
+          </Drop>
+          <Drop clock={clock} delay={0.6}>
+            <Curtains m={materials} />
+            <Sofa m={materials} />
+          </Drop>
+        </>
+      )}
+      {stage >= 3 && (
+        <>
+          <Drop clock={clock} delay={0.75}>
+            <MediaUnit m={materials} />
+          </Drop>
+          <Drop clock={clock} delay={0.85}>
+            <Bookshelf m={materials} />
+          </Drop>
+          <Drop clock={clock} delay={0.95}>
+            <Television m={materials} screen={screen} />
+            <WallArt m={materials} />
+          </Drop>
+        </>
+      )}
+      {stage >= 4 && (
+        <>
+          <Drop clock={clock} delay={1.05}>
+            <FloorLamp m={materials} />
+          </Drop>
+          <Drop clock={clock} delay={1.15}>
+            <Plant m={materials} />
+          </Drop>
+        </>
+      )}
+      {stage >= 5 && (
+        <>
+          {PIECE_IDS.map((id, index) => (
+            <Drop key={id} clock={clock} delay={1.05 + index * 0.15}>
+              <Movable id={id} props={props} clock={clock}>
+                {id === "armchair" ? <Armchair m={materials} /> : <CoffeeTable m={materials} />}
+              </Movable>
+            </Drop>
+          ))}
+        </>
+      )}
       {arranging && <FloorGrid theme={theme} />}
     </>
   );

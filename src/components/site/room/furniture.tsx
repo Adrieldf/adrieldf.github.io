@@ -1,7 +1,8 @@
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { FIXED, ROOM, TV, WINDOW } from "./layout";
 import { createRandom, type RoomMaterials } from "./materials";
-import { Box, Instances, type Placement } from "./shapes";
+import { Box, Instances, Pad, type Placement } from "./shapes";
 
 interface PartProps {
   m: RoomMaterials;
@@ -17,6 +18,56 @@ export function Floor({ m }: PartProps) {
       </mesh>
       <mesh position={[-thickness / 2, -0.081, -thickness / 2]} material={m.slab}>
         <boxGeometry args={[width + thickness, 0.16, depth + thickness]} />
+      </mesh>
+    </group>
+  );
+}
+
+const SLAT_COUNT = 43;
+const SLATS = { from: -0.72, to: -0.72 + SLAT_COUNT * 0.056 - 0.022, width: 0.034, pitch: 0.056 };
+const slats: Placement[] = Array.from({ length: SLAT_COUNT }, (_, i) => ({
+  at: [SLATS.from + i * SLATS.pitch + SLATS.width / 2, height / 2, -depth / 2 + 0.016],
+}));
+
+/** Walnut slats behind the TV. */
+function SlatPanel({ m }: PartProps) {
+  return (
+    <>
+      <Box size={[SLATS.to - SLATS.from, height, 0.008]} at={[(SLATS.from + SLATS.to) / 2, height / 2, -depth / 2 + 0.004]} material={m.cut} />
+      <Instances items={slats} material={m.slats}>
+        <boxGeometry args={[SLATS.width, height, 0.026]} />
+      </Instances>
+    </>
+  );
+}
+
+function curtainGeometry(span: number, drop: number) {
+  const geometry = new THREE.PlaneGeometry(span, drop, 64, 6);
+  const { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const across = position.getX(i) / span;
+    const down = 0.5 - position.getY(i) / drop;
+    // Folds are tight at the rod and open out toward the floor.
+    position.setZ(i, Math.sin(across * 44 + Math.sin(across * 9) * 0.8) * (0.018 + down * 0.012));
+    position.setX(i, position.getX(i) * (0.86 + down * 0.18));
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export function Curtains({ m }: PartProps) {
+  const drop = 2.12;
+  const geometry = useMemo(() => curtainGeometry(0.46, drop), []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const x = -width / 2 + 0.05;
+  const middle = (WINDOW.z0 + WINDOW.z1) / 2;
+  return (
+    <group>
+      {[WINDOW.z0 - 0.1, WINDOW.z1 + 0.1].map((z) => (
+        <mesh key={z} geometry={geometry} material={m.linen} position={[x, 0.07 + drop / 2, z]} rotation={[0, Math.PI / 2, 0]} castShadow receiveShadow />
+      ))}
+      <mesh position={[x, 0.09 + drop, middle]} rotation={[Math.PI / 2, 0, 0]} material={m.brass} castShadow>
+        <cylinderGeometry args={[0.011, 0.011, 2.5, 12]} />
       </mesh>
     </group>
   );
@@ -55,8 +106,10 @@ export function Walls({ m }: PartProps) {
       <mesh position={[x, height + 0.004, 0]} material={m.cut}>
         <boxGeometry args={[thickness, 0.008, depth]} />
       </mesh>
+      <SlatPanel m={m} />
       {/* Skirting */}
-      <Box size={[width, 0.09, 0.016]} at={[0, 0.045, back + 0.008]} material={m.trim} />
+      <Box size={[SLATS.from + width / 2, 0.09, 0.016]} at={[(SLATS.from - width / 2) / 2, 0.045, back + 0.008]} material={m.trim} />
+      <Box size={[width / 2 - SLATS.to, 0.09, 0.016]} at={[(SLATS.to + width / 2) / 2, 0.045, back + 0.008]} material={m.trim} />
       <Box size={[0.016, 0.09, depth]} at={[-width / 2 + 0.008, 0.045, 0]} material={m.trim} />
       {/* Window frame */}
       <Box size={[thickness + 0.02, 0.05, span]} at={[x, y0 + 0.025, middle]} material={m.trim} />
@@ -97,17 +150,17 @@ export function Sofa({ m }: PartProps) {
       <Instances items={sofaLegs} material={m.walnut}>
         <cylinderGeometry args={[0.024, 0.017, 0.12, 12]} />
       </Instances>
-      <Box size={[0.92, 0.2, 2.2]} at={[0, 0.22, 0]} material={m.sofa} soft={0.05} />
-      <Box size={[0.22, 0.6, 2.2]} at={[-0.35, 0.48, 0]} material={m.sofa} soft={0.08} />
+      <Pad size={[0.92, 0.2, 2.2]} at={[0, 0.22, 0]} material={m.sofa} />
+      <Pad size={[0.22, 0.6, 2.2]} at={[-0.35, 0.48, 0]} material={m.sofa} />
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Box size={[0.92, 0.42, 0.18]} at={[0, 0.39, side * 1.01]} material={m.sofa} soft={0.07} />
-          <Box size={[0.68, 0.17, 0.9]} at={[0.1, 0.4, side * 0.457]} material={m.sofa} soft={0.06} />
-          <Box size={[0.17, 0.4, 0.86]} at={[-0.17, 0.64, side * 0.455]} turn={[0, 0, 0.16]} material={m.sofa} soft={0.075} />
+          <Pad size={[0.92, 0.42, 0.18]} at={[0, 0.39, side * 1.01]} material={m.sofa} />
+          <Pad size={[0.74, 0.21, 0.92]} at={[0.09, 0.4, side * 0.457]} material={m.sofa} firm={5} />
+          <Pad size={[0.25, 0.46, 0.91]} at={[-0.17, 0.66, side * 0.455]} turn={[0, 0, 0.16]} material={m.sofa} firm={4.2} />
         </group>
       ))}
-      <Box size={[0.13, 0.36, 0.36]} at={[0.02, 0.65, 0.68]} turn={[0.05, 0.25, 0.32]} material={m.cushion} soft={0.06} />
-      <Box size={[0.12, 0.32, 0.32]} at={[0.05, 0.63, -0.7]} turn={[-0.04, -0.3, 0.34]} material={m.chair} soft={0.055} />
+      <Pad firm={3.2} size={[0.19, 0.42, 0.42]} at={[0.04, 0.67, 0.66]} turn={[0.05, 0.25, 0.32]} material={m.cushion} />
+      <Pad firm={3.2} size={[0.17, 0.37, 0.37]} at={[0.06, 0.65, -0.68]} turn={[-0.04, -0.3, 0.34]} material={m.chair} />
     </group>
   );
 }
@@ -123,12 +176,12 @@ export function Armchair({ m }: PartProps) {
       <Instances items={chairLegs} material={m.walnut}>
         <cylinderGeometry args={[0.022, 0.014, 0.21, 12]} />
       </Instances>
-      <Box size={[0.76, 0.14, 0.72]} at={[0, 0.27, 0]} material={m.chair} soft={0.055} />
-      <Box size={[0.54, 0.15, 0.6]} at={[0, 0.39, 0.05]} material={m.chair} soft={0.06} />
-      <Box size={[0.76, 0.6, 0.15]} at={[0, 0.58, -0.31]} turn={[-0.14, 0, 0]} material={m.chair} soft={0.07} />
-      <Box size={[0.12, 0.32, 0.7]} at={[-0.33, 0.45, 0]} material={m.chair} soft={0.055} />
-      <Box size={[0.12, 0.32, 0.7]} at={[0.33, 0.45, 0]} material={m.chair} soft={0.055} />
-      <Box size={[0.42, 0.3, 0.13]} at={[0, 0.58, -0.16]} turn={[-0.3, 0, 0.06]} material={m.sofa} soft={0.058} />
+      <Pad size={[0.76, 0.14, 0.72]} at={[0, 0.27, 0]} material={m.chair} />
+      <Pad size={[0.58, 0.19, 0.64]} at={[0, 0.39, 0.05]} material={m.chair} firm={5} />
+      <Pad size={[0.76, 0.6, 0.15]} at={[0, 0.58, -0.31]} turn={[-0.14, 0, 0]} material={m.chair} />
+      <Pad size={[0.12, 0.32, 0.7]} at={[-0.33, 0.45, 0]} material={m.chair} />
+      <Pad size={[0.12, 0.32, 0.7]} at={[0.33, 0.45, 0]} material={m.chair} />
+      <Pad firm={3.2} size={[0.46, 0.33, 0.17]} at={[0, 0.58, -0.16]} turn={[-0.3, 0, 0.06]} material={m.sofa} />
     </group>
   );
 }
@@ -160,23 +213,46 @@ export function CoffeeTable({ m }: PartProps) {
   );
 }
 
+const driedStems: Placement[] = [];
+const driedHeads: Placement[] = [];
+for (let i = 0; i < 6; i++) {
+  const heading = i * 1.05 + 0.3;
+  const lean = 0.12 + (i % 3) * 0.1;
+  const along = (length: number): [number, number, number] => [
+    -0.96 + Math.sin(lean) * Math.sin(heading) * length,
+    0.7 + Math.cos(lean) * length,
+    Math.sin(lean) * Math.cos(heading) * length,
+  ];
+  driedStems.push({ at: along(0.21), turn: [lean, heading, 0] });
+  driedHeads.push({ at: along(0.46), scale: [0.019, 0.085, 0.019], turn: [lean, heading, 0] });
+}
+
 export function MediaUnit({ m }: PartProps) {
   const { x, z } = FIXED.media;
   return (
     <group position={[x, 0, z]}>
       <Contact m={m} size={[2.1, 0.5]} />
-      <Box size={[2.1, 0.36, 0.42]} at={[0, 0.3, 0]} material={m.walnut} />
+      <Box size={[2.1, 0.36, 0.42]} at={[0, 0.3, 0]} material={m.oak} />
       <Box size={[1.9, 0.12, 0.34]} at={[0, 0.06, -0.02]} material={m.metal} />
       {[-1, 0, 1].map((i) => (
-        <Box key={i} size={[0.675, 0.31, 0.016]} at={[i * 0.69, 0.3, 0.215]} material={m.walnut} />
+        <group key={i}>
+          <Box size={[0.675, 0.315, 0.018]} at={[i * 0.69, 0.3, 0.219]} material={m.oak} />
+          <Box size={[0.16, 0.012, 0.016]} at={[i * 0.69, 0.425, 0.236]} material={m.brass} />
+        </group>
       ))}
-      <Box size={[0.8, 0.055, 0.09]} at={[0, 0.508, 0.06]} material={m.metal} soft={0.015} />
-      <mesh position={[-0.82, 0.59, 0]} material={m.ceramic} castShadow>
+      <Box size={[0.8, 0.055, 0.09]} at={[0, 0.508, 0.06]} material={m.metal} />
+      <mesh position={[-0.96, 0.59, 0]} material={m.ceramic} castShadow>
         <sphereGeometry args={[0.1, 28, 20]} />
       </mesh>
-      <mesh position={[-0.82, 0.7, 0]} material={m.ceramic} castShadow>
+      <mesh position={[-0.96, 0.7, 0]} material={m.ceramic} castShadow>
         <cylinderGeometry args={[0.034, 0.045, 0.08, 20, 1, true]} />
       </mesh>
+      <Instances items={driedStems} material={m.linen}>
+        <cylinderGeometry args={[0.0035, 0.0035, 0.42, 6]} />
+      </Instances>
+      <Instances items={driedHeads} material={m.linen}>
+        <sphereGeometry args={[1, 10, 8]} />
+      </Instances>
       {[0, 1, 2].map((i) => (
         <Box key={i} size={[0.24 - i * 0.02, 0.03, 0.17]} at={[0.8, 0.496 + i * 0.031, 0.02]} turn={[0, i * 0.14, 0]} material={i === 1 ? m.sofa : m.cushion} />
       ))}
@@ -188,7 +264,7 @@ export function Television({ m, screen }: PartProps & { screen: THREE.Material }
   const [x, y, z] = TV.center;
   return (
     <group position={[x, y, z]}>
-      <Box size={[TV.width + 0.035, TV.height + 0.035, 0.045]} at={[0, 0, -0.026]} material={m.metal} soft={0.01} />
+      <Box size={[TV.width + 0.035, TV.height + 0.035, 0.045]} at={[0, 0, -0.026]} material={m.metal} />
       <mesh material={screen}>
         <planeGeometry args={[TV.width, TV.height]} />
       </mesh>
@@ -230,9 +306,9 @@ export function Bookshelf({ m }: PartProps) {
   return (
     <group position={[x, 0, z]}>
       <Contact m={m} size={[0.8, 0.42]} />
-      <Box size={[0.03, SHELF_HEIGHT, 0.32]} at={[-0.385, SHELF_HEIGHT / 2, 0]} material={m.oak} />
-      <Box size={[0.03, SHELF_HEIGHT, 0.32]} at={[0.385, SHELF_HEIGHT / 2, 0]} material={m.oak} />
-      <Box size={[0.76, SHELF_HEIGHT, 0.012]} at={[0, SHELF_HEIGHT / 2, -0.15]} material={m.oak} />
+      <Box size={[0.03, SHELF_HEIGHT, 0.32]} at={[-0.385, SHELF_HEIGHT / 2, 0]} material={m.oakUpright} />
+      <Box size={[0.03, SHELF_HEIGHT, 0.32]} at={[0.385, SHELF_HEIGHT / 2, 0]} material={m.oakUpright} />
+      <Box size={[0.76, SHELF_HEIGHT, 0.012]} at={[0, SHELF_HEIGHT / 2, -0.15]} material={m.oakUpright} />
       <Instances items={shelfBoards} material={m.oak}>
         <boxGeometry args={[0.75, 0.026, 0.31]} />
       </Instances>
@@ -255,36 +331,61 @@ export function FloorLamp({ m }: PartProps) {
       <mesh position={[0, 0.015, 0]} material={m.metal} castShadow>
         <cylinderGeometry args={[0.15, 0.15, 0.03, 36]} />
       </mesh>
-      <mesh position={[0, 0.76, 0]} material={m.metal} castShadow>
+      <mesh position={[0, 0.76, 0]} material={m.brass} castShadow>
         <cylinderGeometry args={[0.012, 0.012, 1.5, 12]} />
       </mesh>
       <mesh position={[0, LAMP_HEAD_HEIGHT, 0]} material={m.shade}>
         <cylinderGeometry args={[0.15, 0.225, 0.3, 40, 1, true]} />
       </mesh>
+      <sprite position={[0, LAMP_HEAD_HEIGHT, 0]} scale={2.1} material={m.halo} />
     </group>
   );
 }
 
-const leaves: Placement[] = (() => {
+const LEAF_COUNT = 24;
+const leaves: Placement[] = [];
+const stems: Placement[] = [];
+{
   const random = createRandom(5);
-  return Array.from({ length: 34 }, (_, i): Placement => {
-    const angle = i * 2.399;
-    const lift = 0.35 + random() * 0.85;
-    const reach = 0.13 + random() * 0.1;
-    return {
-      at: [Math.cos(angle) * reach, 0.42 + (i / 34) * 0.62, Math.sin(angle) * reach],
-      scale: [0.052 + random() * 0.018, 0.17 + random() * 0.08, 0.008],
-      turn: [Math.sin(angle) * (1.5 - lift), -angle + Math.PI / 2, -Math.cos(angle) * (1.5 - lift)],
-      colour: random() > 0.5 ? "#ffffff" : "#cfe0c4",
-    };
-  });
-})();
-const stems: Placement[] = [0, 1, 2, 3].map((i) => ({
-  at: [Math.cos(i * 1.6) * 0.035, 0.62, Math.sin(i * 1.6) * 0.035],
-  turn: [Math.sin(i * 1.6) * 0.09, 0, -Math.cos(i * 1.6) * 0.09],
-}));
+  for (let i = 0; i < LEAF_COUNT; i++) {
+    const heading = i * 2.399;
+    const outer = i / LEAF_COUNT;
+    const lean = 0.08 + outer * 0.62 + random() * 0.1;
+    const length = 0.72 - outer * 0.42 + random() * 0.12;
+    const along = (distance: number): [number, number, number] => [
+      Math.sin(lean) * Math.sin(heading) * distance,
+      0.3 + Math.cos(lean) * distance,
+      Math.sin(lean) * Math.cos(heading) * distance,
+    ];
+    const size = 0.85 + random() * 0.35;
+    stems.push({ at: along(length / 2), scale: [1, length, 1], turn: [lean, heading, 0] });
+    leaves.push({
+      at: along(length),
+      scale: [size, size, size],
+      turn: [lean + 0.25, heading, (random() - 0.5) * 0.5],
+      colour: ["#ffffff", "#d3e6c4", "#b4cfae"][i % 3],
+    });
+  }
+}
+
+/** One blade: pointed at both ends, creased along the middle, arching over under its own weight. */
+function leafGeometry() {
+  const geometry = new THREE.PlaneGeometry(1, 1, 4, 9);
+  const { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const side = position.getX(i) * 2;
+    const along = position.getY(i) + 0.5;
+    const half = 0.082 * Math.pow(Math.sin(Math.PI * Math.min(1, along * 0.97 + 0.02)), 0.75);
+    const arch = along * along * 0.17;
+    position.setXYZ(i, side * half, along * 0.36 - arch * 0.35, arch + Math.abs(side) * half * 0.38);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
 
 export function Plant({ m }: PartProps) {
+  const leaf = useMemo(() => leafGeometry(), []);
+  useEffect(() => () => leaf.dispose(), [leaf]);
   const { x, z } = FIXED.plant;
   return (
     <group position={[x, 0, z]}>
@@ -296,11 +397,9 @@ export function Plant({ m }: PartProps) {
         <circleGeometry args={[0.17, 32]} />
       </mesh>
       <Instances items={stems} material={m.leaf}>
-        <cylinderGeometry args={[0.008, 0.011, 0.7, 8]} />
+        <cylinderGeometry args={[0.005, 0.008, 1, 7]} />
       </Instances>
-      <Instances items={leaves} material={m.leaf}>
-        <sphereGeometry args={[1, 12, 10]} />
-      </Instances>
+      <Instances items={leaves} material={m.leaf} geometry={leaf} />
     </group>
   );
 }

@@ -22,16 +22,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e9ebe6" },
-    { media: "(prefers-color-scheme: dark)", color: "#14181d" },
-  ],
+  themeColor: "#14181d",
 };
 
 export default function SiteRootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     // The boot script edits <html> before React hydrates.
-    <html lang="en" className={archivo.variable} suppressHydrationWarning>
+    <html lang="en" className={archivo.variable} data-theme="night" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
