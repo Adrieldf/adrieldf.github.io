@@ -12,25 +12,29 @@ export function createRandom(seed: number) {
 
 type Paint = (context: CanvasRenderingContext2D, width: number, height: number) => void;
 
-function paintTexture(width: number, height: number, paint: Paint) {
+function paintTexture(width: number, height: number, paint: Paint, colorSpace: THREE.ColorSpace = THREE.SRGBColorSpace) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (context) paint(context, width, height);
   const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.colorSpace = colorSpace;
   texture.anisotropy = 8;
   return texture;
 }
 
-/** Herringbone oak. Drawn in centimetres over the 520 x 440 cm floor. */
-const paintFloor: Paint = (c, w, h) => {
+/**
+ * Herringbone oak, drawn in centimetres over the 520 x 440 cm floor. The same planks are painted
+ * twice: once as colour, once as surface data with height in red and roughness in green.
+ */
+const paintFloor = (layer: "colour" | "surface"): Paint => (c, w, h) => {
+  const surface = layer === "surface";
   const random = createRandom(7);
   const long = 52;
   const wide = 10.4;
   c.scale(w / 520, h / 440);
-  c.fillStyle = "#4a3222";
+  c.fillStyle = surface ? "rgb(70, 235, 0)" : "#4a3222";
   c.fillRect(0, 0, 520, 440);
   c.translate(260, 220);
   c.rotate(Math.PI / 4);
@@ -38,12 +42,16 @@ const paintFloor: Paint = (c, w, h) => {
     c.save();
     c.translate(x, y);
     if (!along) c.transform(0, 1, 1, 0, 0, 0);
-    c.fillStyle = `hsl(${27 + random() * 6} ${31 + random() * 9}% ${49 + random() * 13}%)`;
+    const [hue, tone, light] = [random(), random(), random()];
+    c.fillStyle = surface
+      ? `rgb(${185 + hue * 26}, ${88 + tone * 62}, 0)`
+      : `hsl(${27 + hue * 6} ${31 + tone * 9}% ${49 + light * 13}%)`;
     c.fillRect(0.12, 0.12, long - 0.24, wide - 0.24);
     c.lineWidth = 0.22;
     for (let grain = 0; grain < 5; grain++) {
       const at = 0.8 + random() * (wide - 1.6);
-      c.strokeStyle = `rgba(70, 42, 20, ${0.08 + random() * 0.14})`;
+      const depth = 0.08 + random() * 0.14;
+      c.strokeStyle = surface ? `rgba(110, 215, 0, ${depth * 2})` : `rgba(70, 42, 20, ${depth})`;
       c.beginPath();
       c.moveTo(0.3, at);
       c.bezierCurveTo(long * 0.3, at + random() * 2.4 - 1.2, long * 0.7, at + random() * 2.4 - 1.2, long - 0.3, at);
@@ -117,7 +125,7 @@ const paintContact: Paint = (c, w, h) => {
   c.fillRect(w * 0.24 - w * 2, h * 0.24, w * 0.52, h * 0.52);
 };
 
-/** Height maps, tileable, used for both shading and surface relief. Values run 0 to 1. */
+/** Height maps, tileable. Each drives a material's colour variation, normals and roughness. Values run 0 to 1. */
 type Height = (u: number, v: number, noise: () => number) => number;
 
 function heightTexture(size: number, height: Height) {
@@ -181,7 +189,8 @@ export function createMaterials() {
   const reveal = { value: 0 };
   const card = { value: new THREE.Color("#f1f2ef") };
   const textures = {
-    floor: paintTexture(1024, 866, paintFloor),
+    floor: paintTexture(1024, 866, paintFloor("colour")),
+    floorSurface: paintTexture(1024, 866, paintFloor("surface"), THREE.NoColorSpace),
     rug: paintTexture(512, 400, paintRug),
     art: paintTexture(320, 440, paintArt),
     contact: paintTexture(128, 128, paintContact),
@@ -254,6 +263,14 @@ export function createMaterials() {
           diffuseColor.rgb = mix(uCard, diffuseColor.rgb, washed) * ${CORNERS[corner ?? "none"]};`,
         )
         .replace(
+          "#include <roughnessmap_fragment>",
+          `#include <roughnessmap_fragment>
+          #ifdef RELIEF
+            // Raised threads and grain are worn smoother than the pits between them.
+            roughnessFactor = clamp(roughnessFactor * (1.0 + (0.6 - relief) * 0.7), 0.05, 1.0);
+          #endif`,
+        )
+        .replace(
           "#include <normal_fragment_maps>",
           `#include <normal_fragment_maps>
           #ifdef RELIEF
@@ -275,7 +292,7 @@ export function createMaterials() {
     wall: make({ color: WALL_COLOURS[0].hex, roughness: 0.94 }, { corner: "wall", relief: { map: textures.plaster, repeats: 0.9, depth: 0.004, tint: 0.1 } }),
     trim: make({ color: "#efede6", roughness: 0.55 }),
     cut: make({ color: "#23282c", roughness: 0.9 }),
-    floor: make({ map: textures.floor, bumpMap: textures.floor, bumpScale: 0.9, roughness: 0.42 }, { corner: "floor" }),
+    floor: make({ map: textures.floor, bumpMap: textures.floorSurface, bumpScale: 0.7, roughnessMap: textures.floorSurface, roughness: 1 }, { corner: "floor" }),
     slab: make({ color: "#a9a69b" }),
     rug: make({ map: textures.rug, roughness: 1 }, { relief: { ...fabric, repeats: 4, depth: 0.003, tint: 0.7 } }),
     sofa: make({ color: SOFA_FABRICS[0].hex, roughness: 0.9 }, { relief: fabric }),

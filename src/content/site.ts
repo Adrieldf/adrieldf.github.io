@@ -162,7 +162,7 @@ export const aiWorkflow = {
       "I wrote the brief: the concept, the content, the constraints and the quality bar. An AI coding agent, Claude, proposed the design for my approval, then wrote and tested the code.",
     stack: [
       { name: "Next.js, React and TypeScript", use: "exported as static files to GitHub Pages" },
-      { name: "Three.js and React Three Fiber", use: "the living room, built from procedural geometry with no downloaded models" },
+      { name: "Three.js and React Three Fiber", use: "the living room, with models, materials and light all generated in code rather than downloaded" },
       { name: "Plain CSS and SVG", use: "layout, transitions and the line drawings, including the floor plan you see first" },
     ],
   },
@@ -175,11 +175,9 @@ export interface Measurement {
 
 /** Filled in from real runs against the exported build. */
 export const measurements: { note: string; items: Measurement[] } = {
-  note: "Median of five first-visit Lighthouse runs on the finished build, served locally, with Lighthouse simulating a mid-range phone on slow 4G.",
+  note: "Measured on the finished build, served locally. The first two come from Lighthouse, simulating a mid-range phone on slow 4G.",
   items: [
-    { label: "Performance", value: "98 / 100" },
     { label: "Accessibility", value: "100 / 100" },
-    { label: "Largest content painted", value: "0.9 s" },
     { label: "Layout shift", value: "0" },
     { label: "JavaScript before the 3D loads", value: "139 KB" },
   ],

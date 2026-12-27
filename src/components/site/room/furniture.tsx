@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { FIXED, ROOM, TV, WINDOW } from "./layout";
 import { createRandom, type RoomMaterials } from "./materials";
-import { Box, Instances, Pad, type Placement } from "./shapes";
+import { Box, Instances, OCCLUDER, Pad, UNOCCLUDED, type Placement } from "./shapes";
 
 interface PartProps {
   m: RoomMaterials;
@@ -64,7 +64,12 @@ export function Curtains({ m }: PartProps) {
   return (
     <group>
       {[WINDOW.z0 - 0.1, WINDOW.z1 + 0.1].map((z) => (
-        <mesh key={z} geometry={geometry} material={m.linen} position={[x, 0.07 + drop / 2, z]} rotation={[0, Math.PI / 2, 0]} castShadow receiveShadow />
+        <group key={z} position={[x, 0.07 + drop / 2, z]} rotation={[0, Math.PI / 2, 0]}>
+          <mesh geometry={geometry} material={m.linen} userData={UNOCCLUDED} castShadow receiveShadow />
+          <mesh material={m.linen} userData={OCCLUDER} visible={false}>
+            <boxGeometry args={[0.45, drop, 0.05]} />
+          </mesh>
+        </group>
       ))}
       <mesh position={[x, 0.09 + drop, middle]} rotation={[Math.PI / 2, 0, 0]} material={m.brass} castShadow>
         <cylinderGeometry args={[0.011, 0.011, 2.5, 12]} />
@@ -125,7 +130,7 @@ export function Walls({ m }: PartProps) {
 /** Soft contact shadow, sized a little larger than the piece above it. */
 function Contact({ m, size: [w, d] }: PartProps & { size: [number, number] }) {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0205, 0]} material={m.contact} renderOrder={1}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0205, 0]} material={m.contact} userData={UNOCCLUDED} renderOrder={1}>
       <planeGeometry args={[w * 1.75, d * 1.75]} />
     </mesh>
   );
@@ -337,7 +342,7 @@ export function FloorLamp({ m }: PartProps) {
       <mesh position={[0, LAMP_HEAD_HEIGHT, 0]} material={m.shade}>
         <cylinderGeometry args={[0.15, 0.225, 0.3, 40, 1, true]} />
       </mesh>
-      <sprite position={[0, LAMP_HEAD_HEIGHT, 0]} scale={2.1} material={m.halo} />
+      <sprite position={[0, LAMP_HEAD_HEIGHT, 0]} scale={2.1} material={m.halo} userData={UNOCCLUDED} />
     </group>
   );
 }

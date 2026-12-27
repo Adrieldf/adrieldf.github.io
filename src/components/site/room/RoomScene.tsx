@@ -1,10 +1,9 @@
 "use client";
 /* eslint-disable react-hooks/immutability --
    Scenes, materials, cameras and uniforms are Three.js objects changed inside the render loop, not React state. */
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Theme } from "../hooks";
 import {
   Armchair,
@@ -38,8 +37,12 @@ import {
   type Spots,
   type WallId,
 } from "./layout";
+import { captureEnvironment } from "./environment";
 import { createMaterials } from "./materials";
-import { Drop, type IntroClock } from "./shapes";
+import { Drop, UNOCCLUDED, type IntroClock } from "./shapes";
+
+/** Loaded on its own, because phones never use it. */
+const Occlusion = lazy(() => import("./Occlusion"));
 
 export interface Frame {
   x: number;
@@ -323,19 +326,19 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
   const ceiling = useRef<THREE.Mesh>(null);
   const glow = useRef<THREE.PointLight>(null);
   const blend = useRef(theme === "night" ? 1 : 0);
+  const environments = useRef<Record<Theme, THREE.WebGLRenderTarget> | null>(null);
 
   useEffect(() => {
-    // Phones skip the reflection map: it costs start-up time and every pixel, for a subtle gain.
+    // Phones skip the capture: filtering it froze a simulated mid-range phone for seconds.
     if (lite) return;
-    const generator = new THREE.PMREMGenerator(gl);
-    const room = new RoomEnvironment();
-    const target = generator.fromScene(room, 0.04);
-    scene.environment = target.texture;
-    generator.dispose();
-    room.dispose();
+    const captures = { day: captureEnvironment(gl, "day"), night: captureEnvironment(gl, "night") };
+    environments.current = captures;
+    scene.environment = captures[blend.current > 0.5 ? "night" : "day"].texture;
     return () => {
       scene.environment = null;
-      target.dispose();
+      environments.current = null;
+      captures.day.dispose();
+      captures.night.dispose();
     };
   }, [gl, scene, lite]);
 
@@ -354,12 +357,14 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
     sun.current.intensity = mix(4.6, 5, night) * mix(0.25, 1, arrive);
     sun.current.color.set("#ffe9cc").lerp(moon, night);
     fill.current.intensity = mix(0.75, 0.3, night);
-    sky.current.intensity = mix(mix(lite ? 3 : 1.5, lite ? 2.7 : 0.55, arrive), lite ? 0.62 : 0.24, night);
+    sky.current.intensity = mix(mix(lite ? 3 : 1.5, lite ? 2.7 : 0.45, arrive), lite ? 0.62 : 0.22, night);
     lamp.current.intensity = night * arrive * 4.2;
     pool.current.intensity = night * arrive * 21;
     glow.current.intensity = night * arrive * 4.6;
     shelf.current.intensity = night * arrive * 0.9;
-    state.scene.environmentIntensity = mix(0.5, 0.17, night);
+    // Only one capture can light the scene, so swap them at the darkest point of the change.
+    if (environments.current) state.scene.environment = environments.current[night > 0.5 ? "night" : "day"].texture;
+    state.scene.environmentIntensity = Math.abs(night * 2 - 1) * mix(0.6, 1.5, night);
   });
 
   const mapSize = lite ? 1024 : 2048;
@@ -400,7 +405,7 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
       />
       <pointLight ref={glow} position={[TV.center[0], TV.center[1], TV.center[2] + 0.3]} color="#6f8bff" decay={1.9} distance={4.5} />
       <pointLight ref={shelf} position={[FIXED.shelf.x - 0.1, 1.5, FIXED.shelf.z + 0.42]} color="#ffbd80" decay={2} distance={2.4} />
-      <mesh ref={ceiling} position={[0, ROOM.height + 0.05, 1.7]}>
+      <mesh ref={ceiling} userData={UNOCCLUDED} position={[0, ROOM.height + 0.05, 1.7]}>
         <boxGeometry args={[ROOM.width + 0.6, 0.05, ROOM.depth + 4]} />
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
       </mesh>
@@ -422,6 +427,7 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
   const told = useRef({ ready: false, settled: false });
   const pace = useRef({ frames: 0, time: 0 });
   const introFrame = useRef(0);
+  const [occlusion, setOcclusion] = useState(!lite);
   const invalidate = useThree((state) => state.invalidate);
   const colours = useMemo(() => {
     const find = <T extends { id: string }>(list: readonly T[], id: string) => list.find((item) => item.id === id) ?? list[0];
@@ -498,13 +504,16 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
       onSettled();
     }
 
-    // Step the resolution down if this device can't hold a smooth rate.
+    // If this device can't hold a smooth rate, drop the occlusion first, then resolution.
     if (!moving && !reducedMotion && delta < 0.25) {
       pace.current.frames += 1;
       pace.current.time += delta;
       if (pace.current.frames === 90) {
         const ratio = state.viewport.dpr;
-        if (pace.current.time / 90 > 1 / 48 && ratio > 1) state.setDpr(Math.max(1, ratio - 0.25));
+        if (pace.current.time / 90 > 1 / 48) {
+          if (occlusion) setOcclusion(false);
+          else if (ratio > 1) state.setDpr(Math.max(1, ratio - 0.25));
+        }
         pace.current = { frames: 0, time: 0 };
       }
     }
@@ -567,6 +576,11 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
             </Drop>
           ))}
         </>
+      )}
+      {occlusion && (
+        <Suspense fallback={null}>
+          <Occlusion link={link} />
+        </Suspense>
       )}
       {arranging && <FloorGrid theme={theme} />}
     </>

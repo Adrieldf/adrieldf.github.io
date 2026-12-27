@@ -11,6 +11,11 @@ interface BoxProps {
   material: THREE.Material;
 }
 
+/** Objects with this in userData are seen but do not shade their surroundings. */
+export const UNOCCLUDED = { unoccluded: true };
+/** Invisible stand-ins that only the occlusion pass sees, for shapes too fine for it. */
+export const OCCLUDER = { occluder: true };
+
 /** Joinery: a plain box. */
 
 export function Box({ size, at, turn, material }: BoxProps) {
