@@ -1,0 +1,317 @@
+import * as THREE from "three";
+import { FIXED, ROOM, TV, WINDOW } from "./layout";
+import { createRandom, type RoomMaterials } from "./materials";
+import { Box, Instances, type Placement } from "./shapes";
+
+interface PartProps {
+  m: RoomMaterials;
+}
+
+const { width, depth, height, wall: thickness } = ROOM;
+
+export function Floor({ m }: PartProps) {
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.floor} receiveShadow>
+        <planeGeometry args={[width, depth]} />
+      </mesh>
+      <mesh position={[-thickness / 2, -0.081, -thickness / 2]} material={m.slab}>
+        <boxGeometry args={[width + thickness, 0.16, depth + thickness]} />
+      </mesh>
+    </group>
+  );
+}
+
+export function Walls({ m }: PartProps) {
+  const x = -width / 2 - thickness / 2;
+  const back = -depth / 2;
+  const front = depth / 2;
+  const { z0, z1, y0, y1 } = WINDOW;
+  const middle = (z0 + z1) / 2;
+  const span = z1 - z0;
+  return (
+    <group>
+      {/* Back wall */}
+      <mesh position={[-thickness / 2, height / 2, back - thickness / 2]} material={m.wall} castShadow receiveShadow>
+        <boxGeometry args={[width + thickness, height, thickness]} />
+      </mesh>
+      {/* Window wall, built around the opening */}
+      <mesh position={[x, height / 2, (back + z0) / 2]} material={m.wall} castShadow receiveShadow>
+        <boxGeometry args={[thickness, height, z0 - back]} />
+      </mesh>
+      <mesh position={[x, height / 2, (z1 + front) / 2]} material={m.wall} castShadow receiveShadow>
+        <boxGeometry args={[thickness, height, front - z1]} />
+      </mesh>
+      <mesh position={[x, y0 / 2, middle]} material={m.wall} castShadow receiveShadow>
+        <boxGeometry args={[thickness, y0, span]} />
+      </mesh>
+      <mesh position={[x, (y1 + height) / 2, middle]} material={m.wall} castShadow receiveShadow>
+        <boxGeometry args={[thickness, height - y1, span]} />
+      </mesh>
+      {/* The section cut along the top of the walls, inked like a drawing */}
+      <mesh position={[-thickness / 2, height + 0.004, back - thickness / 2]} material={m.cut}>
+        <boxGeometry args={[width + thickness, 0.008, thickness]} />
+      </mesh>
+      <mesh position={[x, height + 0.004, 0]} material={m.cut}>
+        <boxGeometry args={[thickness, 0.008, depth]} />
+      </mesh>
+      {/* Skirting */}
+      <Box size={[width, 0.09, 0.016]} at={[0, 0.045, back + 0.008]} material={m.trim} />
+      <Box size={[0.016, 0.09, depth]} at={[-width / 2 + 0.008, 0.045, 0]} material={m.trim} />
+      {/* Window frame */}
+      <Box size={[thickness + 0.02, 0.05, span]} at={[x, y0 + 0.025, middle]} material={m.trim} />
+      <Box size={[thickness + 0.02, 0.05, span]} at={[x, y1 - 0.025, middle]} material={m.trim} />
+      <Box size={[thickness + 0.02, y1 - y0, 0.05]} at={[x, (y0 + y1) / 2, z0 + 0.025]} material={m.trim} />
+      <Box size={[thickness + 0.02, y1 - y0, 0.05]} at={[x, (y0 + y1) / 2, z1 - 0.025]} material={m.trim} />
+      <Box size={[0.05, y1 - y0, 0.04]} at={[x, (y0 + y1) / 2, middle]} material={m.trim} />
+      <Box size={[0.2, 0.03, span + 0.14]} at={[-width / 2 + 0.04, y0 - 0.01, middle]} material={m.trim} />
+    </group>
+  );
+}
+
+/** Soft contact shadow, sized a little larger than the piece above it. */
+function Contact({ m, size: [w, d] }: PartProps & { size: [number, number] }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0205, 0]} material={m.contact} renderOrder={1}>
+      <planeGeometry args={[w * 1.75, d * 1.75]} />
+    </mesh>
+  );
+}
+
+export function Rug({ m }: PartProps) {
+  return (
+    <mesh position={[-0.42, 0.009, 0.02]} material={m.rug} receiveShadow>
+      <boxGeometry args={[2.5, 0.018, 1.95]} />
+    </mesh>
+  );
+}
+
+const sofaLegs: Placement[] = [-1, 1].flatMap((a) =>
+  [-1, 1].map((b): Placement => ({ at: [a * 0.38, 0.06, b * 1.0] })),
+);
+
+export function Sofa({ m }: PartProps) {
+  return (
+    <group position={[FIXED.sofa.x, 0, FIXED.sofa.z]}>
+      <Contact m={m} size={[0.95, 2.25]} />
+      <Instances items={sofaLegs} material={m.walnut}>
+        <cylinderGeometry args={[0.024, 0.017, 0.12, 12]} />
+      </Instances>
+      <Box size={[0.92, 0.2, 2.2]} at={[0, 0.22, 0]} material={m.sofa} soft={0.05} />
+      <Box size={[0.22, 0.6, 2.2]} at={[-0.35, 0.48, 0]} material={m.sofa} soft={0.08} />
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <Box size={[0.92, 0.42, 0.18]} at={[0, 0.39, side * 1.01]} material={m.sofa} soft={0.07} />
+          <Box size={[0.68, 0.17, 0.9]} at={[0.1, 0.4, side * 0.457]} material={m.sofa} soft={0.06} />
+          <Box size={[0.17, 0.4, 0.86]} at={[-0.17, 0.64, side * 0.455]} turn={[0, 0, 0.16]} material={m.sofa} soft={0.075} />
+        </group>
+      ))}
+      <Box size={[0.13, 0.36, 0.36]} at={[0.02, 0.65, 0.68]} turn={[0.05, 0.25, 0.32]} material={m.cushion} soft={0.06} />
+      <Box size={[0.12, 0.32, 0.32]} at={[0.05, 0.63, -0.7]} turn={[-0.04, -0.3, 0.34]} material={m.chair} soft={0.055} />
+    </group>
+  );
+}
+
+const chairLegs: Placement[] = [-1, 1].flatMap((a) =>
+  [-1, 1].map((b): Placement => ({ at: [a * 0.28, 0.1, b * 0.26], turn: [b * 0.12, 0, -a * 0.12] })),
+);
+
+export function Armchair({ m }: PartProps) {
+  return (
+    <group rotation={[0, -2.3, 0]}>
+      <Contact m={m} size={[0.72, 0.7]} />
+      <Instances items={chairLegs} material={m.walnut}>
+        <cylinderGeometry args={[0.022, 0.014, 0.21, 12]} />
+      </Instances>
+      <Box size={[0.76, 0.14, 0.72]} at={[0, 0.27, 0]} material={m.chair} soft={0.055} />
+      <Box size={[0.54, 0.15, 0.6]} at={[0, 0.39, 0.05]} material={m.chair} soft={0.06} />
+      <Box size={[0.76, 0.6, 0.15]} at={[0, 0.58, -0.31]} turn={[-0.14, 0, 0]} material={m.chair} soft={0.07} />
+      <Box size={[0.12, 0.32, 0.7]} at={[-0.33, 0.45, 0]} material={m.chair} soft={0.055} />
+      <Box size={[0.12, 0.32, 0.7]} at={[0.33, 0.45, 0]} material={m.chair} soft={0.055} />
+      <Box size={[0.42, 0.3, 0.13]} at={[0, 0.58, -0.16]} turn={[-0.3, 0, 0.06]} material={m.sofa} soft={0.058} />
+    </group>
+  );
+}
+
+const tableLegs: Placement[] = [0, 1, 2].map((i) => {
+  const angle = (i / 3) * Math.PI * 2 + 0.5;
+  return {
+    at: [Math.cos(angle) * 0.25, 0.17, Math.sin(angle) * 0.25],
+    turn: [Math.sin(angle) * 0.16, 0, -Math.cos(angle) * 0.16],
+  };
+});
+
+export function CoffeeTable({ m }: PartProps) {
+  return (
+    <group>
+      <Contact m={m} size={[0.62, 0.62]} />
+      <Instances items={tableLegs} material={m.oak}>
+        <cylinderGeometry args={[0.026, 0.019, 0.35, 14]} />
+      </Instances>
+      <mesh position={[0, 0.36, 0]} material={m.oak} castShadow receiveShadow>
+        <cylinderGeometry args={[0.42, 0.405, 0.035, 56]} />
+      </mesh>
+      <Box size={[0.26, 0.026, 0.19]} at={[-0.1, 0.392, 0.08]} turn={[0, 0.4, 0]} material={m.sofa} />
+      <Box size={[0.22, 0.022, 0.16]} at={[-0.1, 0.416, 0.08]} turn={[0, 0.15, 0]} material={m.trim} />
+      <mesh position={[0.16, 0.415, -0.1]} material={m.ceramic} castShadow>
+        <cylinderGeometry args={[0.043, 0.034, 0.075, 24]} />
+      </mesh>
+    </group>
+  );
+}
+
+export function MediaUnit({ m }: PartProps) {
+  const { x, z } = FIXED.media;
+  return (
+    <group position={[x, 0, z]}>
+      <Contact m={m} size={[2.1, 0.5]} />
+      <Box size={[2.1, 0.36, 0.42]} at={[0, 0.3, 0]} material={m.walnut} />
+      <Box size={[1.9, 0.12, 0.34]} at={[0, 0.06, -0.02]} material={m.metal} />
+      {[-1, 0, 1].map((i) => (
+        <Box key={i} size={[0.675, 0.31, 0.016]} at={[i * 0.69, 0.3, 0.215]} material={m.walnut} />
+      ))}
+      <Box size={[0.8, 0.055, 0.09]} at={[0, 0.508, 0.06]} material={m.metal} soft={0.015} />
+      <mesh position={[-0.82, 0.59, 0]} material={m.ceramic} castShadow>
+        <sphereGeometry args={[0.1, 28, 20]} />
+      </mesh>
+      <mesh position={[-0.82, 0.7, 0]} material={m.ceramic} castShadow>
+        <cylinderGeometry args={[0.034, 0.045, 0.08, 20, 1, true]} />
+      </mesh>
+      {[0, 1, 2].map((i) => (
+        <Box key={i} size={[0.24 - i * 0.02, 0.03, 0.17]} at={[0.8, 0.496 + i * 0.031, 0.02]} turn={[0, i * 0.14, 0]} material={i === 1 ? m.sofa : m.cushion} />
+      ))}
+    </group>
+  );
+}
+
+export function Television({ m, screen }: PartProps & { screen: THREE.Material }) {
+  const [x, y, z] = TV.center;
+  return (
+    <group position={[x, y, z]}>
+      <Box size={[TV.width + 0.035, TV.height + 0.035, 0.045]} at={[0, 0, -0.026]} material={m.metal} soft={0.01} />
+      <mesh material={screen}>
+        <planeGeometry args={[TV.width, TV.height]} />
+      </mesh>
+    </group>
+  );
+}
+
+const SHELF_HEIGHT = 1.95;
+const SHELF_COUNT = 5;
+const shelfBoards: Placement[] = Array.from({ length: SHELF_COUNT + 1 }, (_, i) => ({
+  at: [0, 0.03 + (i * (SHELF_HEIGHT - 0.04)) / SHELF_COUNT, 0],
+}));
+const bookColours = ["#2746c4", "#d8cfbd", "#c98f5f", "#39424a", "#a9b6a0", "#efece4", "#7a5236", "#8f9db3"];
+
+const books: Placement[] = (() => {
+  const random = createRandom(21);
+  const result: Placement[] = [];
+  for (let shelf = 0; shelf < SHELF_COUNT; shelf++) {
+    const base = 0.045 + (shelf * (SHELF_HEIGHT - 0.04)) / SHELF_COUNT;
+    const count = shelf === 2 ? 5 : 8 + Math.floor(random() * 4);
+    let x = -0.35;
+    for (let i = 0; i < count; i++) {
+      const thick = 0.026 + random() * 0.03;
+      const tall = 0.2 + random() * 0.1;
+      if (x + thick > 0.34) break;
+      result.push({
+        at: [x + thick / 2, base + tall / 2, 0.015 + random() * 0.02],
+        scale: [thick * 0.94, tall, 0.2],
+        colour: bookColours[Math.floor(random() * bookColours.length)],
+      });
+      x += thick;
+    }
+  }
+  return result;
+})();
+
+export function Bookshelf({ m }: PartProps) {
+  const { x, z } = FIXED.shelf;
+  return (
+    <group position={[x, 0, z]}>
+      <Contact m={m} size={[0.8, 0.42]} />
+      <Box size={[0.03, SHELF_HEIGHT, 0.32]} at={[-0.385, SHELF_HEIGHT / 2, 0]} material={m.oak} />
+      <Box size={[0.03, SHELF_HEIGHT, 0.32]} at={[0.385, SHELF_HEIGHT / 2, 0]} material={m.oak} />
+      <Box size={[0.76, SHELF_HEIGHT, 0.012]} at={[0, SHELF_HEIGHT / 2, -0.15]} material={m.oak} />
+      <Instances items={shelfBoards} material={m.oak}>
+        <boxGeometry args={[0.75, 0.026, 0.31]} />
+      </Instances>
+      <Instances items={books} material={m.book}>
+        <boxGeometry args={[1, 1, 1]} />
+      </Instances>
+      <mesh position={[0.19, 0.91, 0.02]} material={m.ceramic} castShadow>
+        <sphereGeometry args={[0.085, 24, 18]} />
+      </mesh>
+    </group>
+  );
+}
+
+export const LAMP_HEAD_HEIGHT = 1.52;
+
+export function FloorLamp({ m }: PartProps) {
+  const { x, z } = FIXED.lamp;
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, 0.015, 0]} material={m.metal} castShadow>
+        <cylinderGeometry args={[0.15, 0.15, 0.03, 36]} />
+      </mesh>
+      <mesh position={[0, 0.76, 0]} material={m.metal} castShadow>
+        <cylinderGeometry args={[0.012, 0.012, 1.5, 12]} />
+      </mesh>
+      <mesh position={[0, LAMP_HEAD_HEIGHT, 0]} material={m.shade}>
+        <cylinderGeometry args={[0.15, 0.225, 0.3, 40, 1, true]} />
+      </mesh>
+    </group>
+  );
+}
+
+const leaves: Placement[] = (() => {
+  const random = createRandom(5);
+  return Array.from({ length: 34 }, (_, i): Placement => {
+    const angle = i * 2.399;
+    const lift = 0.35 + random() * 0.85;
+    const reach = 0.13 + random() * 0.1;
+    return {
+      at: [Math.cos(angle) * reach, 0.42 + (i / 34) * 0.62, Math.sin(angle) * reach],
+      scale: [0.052 + random() * 0.018, 0.17 + random() * 0.08, 0.008],
+      turn: [Math.sin(angle) * (1.5 - lift), -angle + Math.PI / 2, -Math.cos(angle) * (1.5 - lift)],
+      colour: random() > 0.5 ? "#ffffff" : "#cfe0c4",
+    };
+  });
+})();
+const stems: Placement[] = [0, 1, 2, 3].map((i) => ({
+  at: [Math.cos(i * 1.6) * 0.035, 0.62, Math.sin(i * 1.6) * 0.035],
+  turn: [Math.sin(i * 1.6) * 0.09, 0, -Math.cos(i * 1.6) * 0.09],
+}));
+
+export function Plant({ m }: PartProps) {
+  const { x, z } = FIXED.plant;
+  return (
+    <group position={[x, 0, z]}>
+      <Contact m={m} size={[0.38, 0.38]} />
+      <mesh position={[0, 0.16, 0]} material={m.ceramic} castShadow receiveShadow>
+        <cylinderGeometry args={[0.19, 0.145, 0.32, 40]} />
+      </mesh>
+      <mesh position={[0, 0.321, 0]} rotation={[-Math.PI / 2, 0, 0]} material={m.soil}>
+        <circleGeometry args={[0.17, 32]} />
+      </mesh>
+      <Instances items={stems} material={m.leaf}>
+        <cylinderGeometry args={[0.008, 0.011, 0.7, 8]} />
+      </Instances>
+      <Instances items={leaves} material={m.leaf}>
+        <sphereGeometry args={[1, 12, 10]} />
+      </Instances>
+    </group>
+  );
+}
+
+export function WallArt({ m }: PartProps) {
+  return (
+    <group position={[-1.32, 1.5, -depth / 2 + 0.018]}>
+      <Box size={[0.64, 0.86, 0.034]} material={m.walnut} />
+      <mesh position={[0, 0, 0.019]} material={m.art} receiveShadow>
+        <planeGeometry args={[0.57, 0.79]} />
+      </mesh>
+    </group>
+  );
+}
