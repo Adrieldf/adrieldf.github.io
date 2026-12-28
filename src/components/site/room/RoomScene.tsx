@@ -16,6 +16,7 @@ import {
   MediaUnit,
   Plant,
   Rug,
+  SHELF_BULB,
   Sofa,
   Television,
   WallArt,
@@ -377,7 +378,7 @@ function Lighting({ theme, lite, reducedMotion, clock, places }: LightingProps) 
     lamp.current.intensity = night * arrive * 4.2;
     pool.current.intensity = night * arrive * 21;
     glow.current.intensity = night * arrive * 4.6;
-    shelf.current.intensity = night * arrive * 0.9;
+    shelf.current.intensity = night * arrive * 0.24;
     // Only one capture can light the scene, so swap them at the darkest point of the change.
     if (environments.current) state.scene.environment = environments.current[night > 0.5 ? "night" : "day"].texture;
     const { lamp: lampAt, shelf: shelfAt } = places.current;
@@ -385,7 +386,7 @@ function Lighting({ theme, lite, reducedMotion, clock, places }: LightingProps) 
     const angle = Math.atan2(POOL.z - lampAt.z, POOL.x - lampAt.x);
     lamp.current.position.set(lampAt.x + Math.cos(angle) * 0.15, LAMP_HEAD_HEIGHT + lampAt.y, lampAt.z + Math.sin(angle) * 0.15);
     pool.current.position.set(lampAt.x + Math.cos(angle) * 0.07, LAMP_HEAD_HEIGHT + 0.35 + lampAt.y, lampAt.z + Math.sin(angle) * 0.07);
-    shelf.current.position.set(shelfAt.x - 0.1, 1.5 + shelfAt.y, shelfAt.z + 0.42);
+    shelf.current.position.set(shelfAt.x + SHELF_BULB[0], shelfAt.y + SHELF_BULB[1], shelfAt.z + SHELF_BULB[2]);
     state.scene.environmentIntensity = Math.abs(night * 2 - 1) * mix(0.6, 1.5, night);
   });
 

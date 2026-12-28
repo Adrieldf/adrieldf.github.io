@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { CarvedGlobe, PampasVase, RubiksCube } from "./ornaments";
+import { CarvedGlobe, MushroomLamp, PampasVase, RubiksCube } from "./ornaments";
 import { ROOM, TV, WINDOW } from "./layout";
 import type { RoomMaterials } from "./materials";
 import { createRandom } from "./random";
-import { Box, Instances, OCCLUDER, Pad, UNOCCLUDED, type Placement, type Welt } from "./shapes";
+import { Box, Instances, OCCLUDER, Pad, UNOCCLUDED, type Placement, type Position, type Welt } from "./shapes";
 
 interface PartProps {
   m: RoomMaterials;
@@ -275,8 +275,11 @@ const SHELF_COUNT = 5;
 const shelfBoards: Placement[] = Array.from({ length: SHELF_COUNT + 1 }, (_, i) => ({
   at: [0, 0.03 + (i * (SHELF_HEIGHT - 0.04)) / SHELF_COUNT, 0],
 }));
-/** Top of the middle board, where the ornaments stand. */
-const SHELF_TOP = 0.043 + (2 * (SHELF_HEIGHT - 0.04)) / SHELF_COUNT;
+/** Where things stand on a given shelf, counted from the floor. */
+const shelfTop = (shelf: number) => 0.043 + (shelf * (SHELF_HEIGHT - 0.04)) / SHELF_COUNT;
+const SHELF_LAMP: Position = [0.2, shelfTop(3), 0.02];
+/** The bulb of the shelf lamp, from the middle of the bookshelf’s base. */
+export const SHELF_BULB: Position = [SHELF_LAMP[0], SHELF_LAMP[1] + 0.15, SHELF_LAMP[2] + 0.09];
 const bookColours = ["#2746c4", "#d8cfbd", "#c98f5f", "#39424a", "#a9b6a0", "#efece4", "#7a5236", "#8f9db3"];
 
 const books: Placement[] = (() => {
@@ -314,8 +317,9 @@ export function Bookshelf({ m }: PartProps) {
       <Instances items={books} material={m.book}>
         <boxGeometry args={[1, 1, 1]} />
       </Instances>
-      <RubiksCube m={m} at={[0.045, SHELF_TOP, 0.05]} />
-      <CarvedGlobe m={m} at={[0.24, SHELF_TOP, 0.02]} />
+      <RubiksCube m={m} at={[0.045, shelfTop(2), 0.05]} />
+      <CarvedGlobe m={m} at={[0.24, shelfTop(2), 0.02]} />
+      <MushroomLamp m={m} at={SHELF_LAMP} />
     </group>
   );
 }

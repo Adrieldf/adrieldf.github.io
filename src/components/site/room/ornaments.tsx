@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import type { RoomMaterials } from "./materials";
 import { createRandom } from "./random";
-import { Instances, type Placement } from "./shapes";
+import { Instances, type Placement, UNOCCLUDED } from "./shapes";
 
 type Spot = [x: number, y: number, z: number];
 type PartProps = { m: RoomMaterials; at: Spot };
@@ -134,6 +134,32 @@ export function PampasVase({ m, at }: PartProps) {
         <cylinderGeometry args={[0.0022, 0.0028, 1, 6]} />
       </Instances>
       <Instances items={plumes} material={m.straw} geometry={plume} />
+    </group>
+  );
+}
+
+/** Height of the bulb inside the mushroom lamp. */
+const BULB = 0.17;
+
+function createDome() {
+  // From the rim up over the crown, with the lip turned slightly inward.
+  const profile = [[0.074, 0], [0.081, 0.008], [0.08, 0.026], [0.07, 0.048], [0.05, 0.066], [0.025, 0.075], [0, 0.077]];
+  return new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 36);
+}
+
+/** A little mushroom lamp: opal glass on a turned brass stem. */
+export function MushroomLamp({ m, at }: PartProps) {
+  const dome = usePart(createDome);
+  return (
+    <group position={at}>
+      <mesh position={[0, 0.007, 0]} material={m.brass} castShadow receiveShadow>
+        <cylinderGeometry args={[0.044, 0.05, 0.014, 32]} />
+      </mesh>
+      <mesh position={[0, 0.08, 0]} material={m.brass} castShadow>
+        <cylinderGeometry args={[0.009, 0.014, 0.14, 16]} />
+      </mesh>
+      <mesh geometry={dome} position={[0, BULB - 0.03, 0]} material={m.shade} />
+      <sprite position={[0, BULB, 0]} scale={0.62} material={m.halo} userData={UNOCCLUDED} />
     </group>
   );
 }
