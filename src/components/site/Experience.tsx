@@ -2,7 +2,7 @@ import { experience } from "@/content/site";
 import { Reveal } from "./Reveal";
 
 export function Experience() {
-  const { start, end, education } = experience;
+  const { start, end, education, body } = experience;
   return (
     <section id="experience" className="band experience" aria-labelledby="experience-title">
       <h2 id="experience-title">Experience</h2>
@@ -22,7 +22,11 @@ export function Experience() {
           <p className="stack">
             {experience.products.join(" and ")} ({experience.roleNote})
           </p>
-          <p>{experience.body}</p>
+          <p>
+            {body.before}
+            <a href={body.link.href}>{body.link.label}</a>
+            {body.after}
+          </p>
           <p id="highlights">{experience.highlightsTitle}</p>
           <ul className="highlights" aria-labelledby="highlights">
             {experience.highlights.map((item) => (
