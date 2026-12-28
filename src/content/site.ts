@@ -154,18 +154,18 @@ export const experience = {
   end: { label: "Jul 2026", iso: "2026-07" },
   products: ["Spaces Flex", "Mooble"],
   body: {
-    before: "I worked on Spaces Flex and ",
+    before: "Worked on Spaces Flex and ",
     link: { label: "Mooble", href: "https://planner.mooble.com/ca/design/Draft" },
     after:
       ", which let people design their dream home on the web, see it in 3D, and buy what they need from a retailer to make it real.",
   },
-  highlightsTitle: "On Spaces Flex, I:",
+  highlightsTitle: "Highlights from Spaces Flex:",
   highlights: [
     "Built a new material tool that applies several materials to a single construction object.",
     "Broke up the largest legacy component of the 3D engine into a modular design.",
     "Brought unit testing to that legacy engine code to improve its quality.",
   ],
-  mentoring: "I also mentored more than 40 developers across international teams, through code reviews and technical workshops.",
+  mentoring: "Mentored more than 40 developers across international teams, through code reviews and technical workshops.",
   /** Newest first. */
   education: [
     { title: "Post-Graduate Diploma in Game Design", school: "Unyleya", dates: "2022" },
