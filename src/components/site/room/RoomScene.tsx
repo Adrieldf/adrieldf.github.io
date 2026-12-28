@@ -36,6 +36,7 @@ import {
   type WallId,
 } from "./layout";
 import { captureEnvironment } from "./environment";
+import { FINISHES } from "./fabrics";
 import { createMaterials, type RoomMaterials } from "./materials";
 import { Drop, UNOCCLUDED, type IntroClock } from "./shapes";
 
@@ -467,11 +468,12 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
     return {
       wall: new THREE.Color(find(WALL_COLOURS, wall).hex),
       sofa: new THREE.Color(fabric.hex),
-      sofaRoughness: fabric.leather ? 0.45 : 0.95,
+      sofaRoughness: FINISHES[fabric.id].roughness,
     };
   }, [wall, sofa]);
 
   useEffect(() => () => materials.dispose(), [materials]);
+  useEffect(() => materials.coverSofa(sofa), [materials, sofa]);
 
   const [stage, setStage] = useState(0);
   const built = stage === BUILD_STAGES;

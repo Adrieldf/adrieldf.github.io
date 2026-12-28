@@ -2,8 +2,9 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { CarvedGlobe, PampasVase, RubiksCube } from "./ornaments";
 import { ROOM, TV, WINDOW } from "./layout";
-import { createRandom, type RoomMaterials } from "./materials";
-import { Box, Instances, OCCLUDER, Pad, UNOCCLUDED, type Placement } from "./shapes";
+import type { RoomMaterials } from "./materials";
+import { createRandom } from "./random";
+import { Box, Instances, OCCLUDER, Pad, UNOCCLUDED, type Placement, type Welt } from "./shapes";
 
 interface PartProps {
   m: RoomMaterials;
@@ -150,6 +151,13 @@ const sofaLegs: Placement[] = [-1, 1].flatMap((a) =>
   [-1, 1].map((b): Placement => ({ at: [a * 0.38, 0.06, b * 1.0] })),
 );
 
+/** Piping: around both faces of a seat, the front of a back cushion or an arm, and the seam of a pillow. */
+const SEAT: Welt[] = [[1, 0.8], [1, -0.8]];
+const BACK: Welt[] = [[0, 0.72]];
+const ARM: Welt[] = [[0, 0.95]];
+const PILLOW: Welt[] = [[0, 0]];
+const LUMBAR: Welt[] = [[2, 0]];
+
 export function Sofa({ m }: PartProps) {
   return (
     <group>
@@ -161,19 +169,19 @@ export function Sofa({ m }: PartProps) {
       <Pad size={[0.22, 0.6, 2.2]} at={[-0.35, 0.48, 0]} material={m.sofa} />
       {[-1, 1].map((side) => (
         <group key={side}>
-          <Pad size={[0.92, 0.42, 0.18]} at={[0, 0.39, side * 1.01]} material={m.sofa} />
-          <Pad size={[0.74, 0.21, 0.92]} at={[0.09, 0.4, side * 0.457]} material={m.sofa} firm={5} />
-          <Pad size={[0.25, 0.46, 0.91]} at={[-0.17, 0.66, side * 0.455]} turn={[0, 0, 0.16]} material={m.sofa} firm={4.2} />
+          <Pad size={[0.92, 0.42, 0.18]} at={[0, 0.39, side * 1.01]} material={m.sofa} welts={ARM} />
+          <Pad size={[0.74, 0.21, 0.92]} at={[0.09, 0.4, side * 0.457]} material={m.sofa} firm={5} welts={SEAT} />
+          <Pad size={[0.25, 0.46, 0.91]} at={[-0.17, 0.66, side * 0.455]} turn={[0, 0, 0.16]} material={m.sofa} firm={4.2} welts={BACK} />
         </group>
       ))}
-      <Pad firm={3.2} size={[0.19, 0.42, 0.42]} at={[0.04, 0.67, 0.66]} turn={[0.05, 0.25, 0.32]} material={m.cushion} />
-      <Pad firm={3.2} size={[0.17, 0.37, 0.37]} at={[0.06, 0.65, -0.68]} turn={[-0.04, -0.3, 0.34]} material={m.chair} />
+      <Pad firm={3.2} size={[0.19, 0.42, 0.42]} at={[0.04, 0.67, 0.66]} turn={[0.05, 0.25, 0.32]} material={m.cushion} welts={PILLOW} />
+      <Pad firm={3.2} size={[0.17, 0.37, 0.37]} at={[0.06, 0.65, -0.68]} turn={[-0.04, -0.3, 0.34]} material={m.pillow} welts={PILLOW} />
     </group>
   );
 }
 
 const chairLegs: Placement[] = [-1, 1].flatMap((a) =>
-  [-1, 1].map((b): Placement => ({ at: [a * 0.28, 0.1, b * 0.26], turn: [b * 0.12, 0, -a * 0.12] })),
+  [-1, 1].map((b): Placement => ({ at: [a * 0.28, 0.1, b * 0.26], turn: [-b * 0.12, 0, a * 0.12] })),
 );
 
 export function Armchair({ m }: PartProps) {
@@ -188,30 +196,39 @@ export function Armchair({ m }: PartProps) {
       <Pad size={[0.76, 0.6, 0.15]} at={[0, 0.58, -0.31]} turn={[-0.14, 0, 0]} material={m.chair} />
       <Pad size={[0.12, 0.32, 0.7]} at={[-0.33, 0.45, 0]} material={m.chair} />
       <Pad size={[0.12, 0.32, 0.7]} at={[0.33, 0.45, 0]} material={m.chair} />
-      <Pad firm={3.2} size={[0.46, 0.33, 0.17]} at={[0, 0.58, -0.16]} turn={[-0.3, 0, 0.06]} material={m.sofa} />
+      <Pad firm={3.2} size={[0.46, 0.33, 0.17]} at={[0, 0.58, -0.16]} turn={[-0.3, 0, 0.06]} material={m.sofa} welts={LUMBAR} />
     </group>
   );
 }
 
-const tableLegs: Placement[] = [0, 1, 2].map((i) => {
-  const angle = (i / 3) * Math.PI * 2 + 0.5;
-  return {
-    at: [Math.cos(angle) * 0.25, 0.17, Math.sin(angle) * 0.25],
-    turn: [Math.sin(angle) * 0.16, 0, -Math.cos(angle) * 0.16],
-  };
-});
+/** Four legs splayed outward from under the top, each ending in a brass foot. */
+const LEG = { lean: 0.2, height: 0.345, middle: 0.262 };
+const onLegs = (y: number): Placement[] =>
+  [0, 1, 2, 3].map((i) => {
+    const heading = ((i + 0.5) * Math.PI) / 2;
+    const out = LEG.middle + (LEG.height / 2 - y) * Math.tan(LEG.lean);
+    return { at: [Math.sin(heading) * out, y, Math.cos(heading) * out], turn: [-LEG.lean, heading, 0] };
+  });
+const tableLegs = onLegs(LEG.height / 2);
+const tableFeet = onLegs(0.034);
 
 export function CoffeeTable({ m }: PartProps) {
   return (
     <group>
       <Contact m={m} size={[0.62, 0.62]} />
-      <Instances items={tableLegs} material={m.oak}>
-        <cylinderGeometry args={[0.026, 0.019, 0.35, 14]} />
+      <Instances items={tableLegs} material={m.oakUpright}>
+        <cylinderGeometry args={[0.025, 0.013, LEG.height / Math.cos(LEG.lean), 16]} />
       </Instances>
+      <Instances items={tableFeet} material={m.brass}>
+        <cylinderGeometry args={[0.0165, 0.0145, 0.07, 16]} />
+      </Instances>
+      <mesh position={[0, 0.328, 0]} material={m.oak} castShadow receiveShadow>
+        <cylinderGeometry args={[0.29, 0.27, 0.03, 48]} />
+      </mesh>
       <mesh position={[0, 0.36, 0]} material={m.oak} castShadow receiveShadow>
         <cylinderGeometry args={[0.42, 0.405, 0.035, 56]} />
       </mesh>
-      <Box size={[0.26, 0.026, 0.19]} at={[-0.1, 0.392, 0.08]} turn={[0, 0.4, 0]} material={m.sofa} />
+      <Box size={[0.26, 0.026, 0.19]} at={[-0.1, 0.392, 0.08]} turn={[0, 0.4, 0]} material={m.cover} />
       <Box size={[0.22, 0.022, 0.16]} at={[-0.1, 0.416, 0.08]} turn={[0, 0.15, 0]} material={m.trim} />
       <mesh position={[0.16, 0.415, -0.1]} material={m.ceramic} castShadow>
         <cylinderGeometry args={[0.043, 0.034, 0.075, 24]} />
@@ -235,7 +252,7 @@ export function MediaUnit({ m }: PartProps) {
       <Box size={[0.8, 0.055, 0.09]} at={[0, 0.508, 0.06]} material={m.metal} />
       <PampasVase m={m} at={[-0.93, 0.48, 0]} />
       {[0, 1, 2].map((i) => (
-        <Box key={i} size={[0.24 - i * 0.02, 0.03, 0.17]} at={[0.8, 0.496 + i * 0.031, 0.02]} turn={[0, i * 0.14, 0]} material={i === 1 ? m.sofa : m.cushion} />
+        <Box key={i} size={[0.24 - i * 0.02, 0.03, 0.17]} at={[0.8, 0.496 + i * 0.031, 0.02]} turn={[0, i * 0.14, 0]} material={i === 1 ? m.cover : m.straw} />
       ))}
     </group>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export type Position = [number, number, number];
 
@@ -51,9 +52,39 @@ function padGeometry([width, height, depth]: Position, firm: number) {
   return geometry;
 }
 
-export function Pad({ size, at, turn, material, firm = 9 }: BoxProps & { firm?: number }) {
+/** Piping sewn around a pad: across which axis, and how far along it from the middle (-1 to 1). */
+export type Welt = [axis: 0 | 1 | 2, level: number];
+
+function weltGeometry(size: Position, firm: number, [axis, level]: Welt) {
+  const ring = Math.pow(1 - Math.abs(level) ** firm, 1 / firm);
+  const [a, b] = [(axis + 1) % 3, (axis + 2) % 3];
+  const points = Array.from({ length: 56 }, (_, i) => {
+    const angle = (i / 56) * Math.PI * 2;
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    const reach = ring / Math.pow(Math.abs(c) ** firm + Math.abs(s) ** firm, 1 / firm);
+    const point: Position = [0, 0, 0];
+    point[axis] = (level * size[axis]) / 2;
+    point[a] = (c * reach * size[a]) / 2;
+    point[b] = (s * reach * size[b]) / 2;
+    return new THREE.Vector3(...point);
+  });
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), 72, 0.0105, 6, true);
+}
+
+/** One geometry for the pad and its piping, so the stitching adds no draw calls. */
+function sewnGeometry(size: Position, firm: number, welts: Welt[]) {
+  const parts = [padGeometry(size, firm), ...welts.map((welt) => weltGeometry(size, firm, welt))];
+  const sewn = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
+  return sewn;
+}
+
+const PLAIN: Welt[] = [];
+
+/** `welts` must be a constant: a new array on every render would rebuild the geometry. */
+export function Pad({ size, at, turn, material, firm = 9, welts = PLAIN }: BoxProps & { firm?: number; welts?: Welt[] }) {
   const [width, height, depth] = size;
-  const geometry = useMemo(() => padGeometry([width, height, depth], firm), [width, height, depth, firm]);
+  const geometry = useMemo(() => sewnGeometry([width, height, depth], firm, welts), [width, height, depth, firm, welts]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh geometry={geometry} material={material} position={at} rotation={turn} castShadow receiveShadow />;
 }

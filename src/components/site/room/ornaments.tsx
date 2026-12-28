@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { createRandom, type RoomMaterials } from "./materials";
+import type { RoomMaterials } from "./materials";
+import { createRandom } from "./random";
 import { Instances, type Placement } from "./shapes";
 
 type Spot = [x: number, y: number, z: number];

@@ -1,14 +1,7 @@
 import * as THREE from "three";
-import { SOFA_FABRICS, WALL_COLOURS } from "./layout";
-
-/** Small deterministic random source, so the room looks the same on every visit. */
-export function createRandom(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
+import { FINISHES, weaveCloth } from "./fabrics";
+import { SOFA_FABRICS, WALL_COLOURS, type SofaId } from "./layout";
+import { createRandom } from "./random";
 
 type Paint = (context: CanvasRenderingContext2D, width: number, height: number) => void;
 
@@ -178,6 +171,8 @@ interface Surface {
   /** Darkens walls and floor toward the edges where they meet, as bounced light would. */
   corner?: "wall" | "floor";
   relief?: { map: THREE.Texture; repeats: number; depth: number; tint: number; upright?: boolean };
+  /** Upholstery from fabrics.ts, in place of relief. */
+  cloth?: SofaId;
 }
 
 const CORNERS = {
@@ -209,14 +204,34 @@ export function createMaterials() {
   const fabric = { map: textures.weave, repeats: 3.6, depth: 0.0026, tint: 0.6 };
   const wood = { map: textures.grain, repeats: 1.5, depth: 0.0005, tint: 0.42 };
 
-  const make = (options: THREE.MeshStandardMaterialParameters, { corner, relief }: Surface = {}) => {
+  // Woven the first time each is chosen, so only the visible fabrics cost any time.
+  const cloths = new Map<SofaId, THREE.Texture>();
+  const clothFor = (id: SofaId) => {
+    const cloth = cloths.get(id) ?? weaveCloth(id);
+    cloths.set(id, cloth);
+    return cloth;
+  };
+  const upholster = (material: THREE.Material, id: SofaId) => {
+    const { repeats, depth, tone, folds, sheen } = FINISHES[id];
+    material.userData.relief.value = clothFor(id);
+    material.userData.size.value.set(repeats, depth, tone);
+    material.userData.finish.value.set(folds, sheen);
+  };
+
+  const make = (options: THREE.MeshStandardMaterialParameters, { corner, relief, cloth }: Surface = {}) => {
     const material = new THREE.MeshStandardMaterial({ roughness: 0.85, ...options });
     const uniforms = {
       uReveal: reveal,
       uCard: card,
-      uRelief: { value: relief?.map ?? null },
+      uRelief: { value: (relief?.map ?? null) as THREE.Texture | null },
       uReliefSize: { value: new THREE.Vector3(relief?.repeats, relief?.depth, relief?.tint) },
+      uFinish: { value: new THREE.Vector2() },
     };
+    if (cloth) {
+      material.defines = { ...material.defines, RELIEF: "", CLOTH: "" };
+      material.userData = { relief: uniforms.uRelief, size: uniforms.uReliefSize, finish: uniforms.uFinish };
+      upholster(material, cloth);
+    }
     if (relief) material.defines = { ...material.defines, RELIEF: "", ...(relief.upright && { UPRIGHT: "" }) };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -246,14 +261,15 @@ export function createMaterials() {
           #ifdef RELIEF
             uniform sampler2D uRelief;
             uniform vec3 uReliefSize;
-            float reliefAt() {
+            uniform vec2 uFinish;
+            vec3 reliefAt(float scale) {
               vec3 sides = pow(abs(normalize(vFacing)), vec3(6.0));
               sides /= sides.x + sides.y + sides.z;
-              vec3 p = vSpot * uReliefSize.x;
+              vec3 p = vSpot * uReliefSize.x * scale;
               #ifdef UPRIGHT
-                return texture2D(uRelief, p.yz).r * sides.x + texture2D(uRelief, p.xz).r * sides.y + texture2D(uRelief, p.yx).r * sides.z;
+                return texture2D(uRelief, p.yz).rgb * sides.x + texture2D(uRelief, p.xz).rgb * sides.y + texture2D(uRelief, p.yx).rgb * sides.z;
               #else
-                return texture2D(uRelief, p.zy).r * sides.x + texture2D(uRelief, p.xz).r * sides.y + texture2D(uRelief, p.xy).r * sides.z;
+                return texture2D(uRelief, p.zy).rgb * sides.x + texture2D(uRelief, p.xz).rgb * sides.y + texture2D(uRelief, p.xy).rgb * sides.z;
               #endif
             }
           #endif`,
@@ -264,8 +280,15 @@ export function createMaterials() {
           float washEdge = uReveal * 9.0 - (vWash.x + 2.7) - (2.6 - vWash.y) * 0.5;
           float washed = smoothstep(0.0, 1.6, washEdge);
           #ifdef RELIEF
-            float relief = reliefAt();
-            diffuseColor.rgb *= 1.0 + (relief - 0.6) * uReliefSize.z;
+            vec3 layers = reliefAt(1.0);
+            float relief = layers.r;
+            #ifdef CLOTH
+              // The folds are read again at a larger scale, so they never line up with the weave.
+              float folds = reliefAt(0.45).b;
+              diffuseColor.rgb *= 1.0 + (layers.g - 0.5) * uReliefSize.z + (folds - 0.5) * 0.22;
+            #else
+              diffuseColor.rgb *= 1.0 + (relief - 0.6) * uReliefSize.z;
+            #endif
           #endif
           diffuseColor.rgb = mix(uCard, diffuseColor.rgb, washed) * ${CORNERS[corner ?? "none"]};`,
         )
@@ -287,7 +310,14 @@ export function createMaterials() {
             vec3 down = cross(normal, reliefX);
             float facing = dot(reliefX, across) * faceDirection;
             float lift = relief * uReliefSize.y * washed;
+            #ifdef CLOTH
+              lift += folds * uFinish.x * washed;
+            #endif
             normal = normalize(abs(facing) * normal - sign(facing) * (dFdx(lift) * across + dFdy(lift) * down));
+          #endif
+          #ifdef CLOTH
+            float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
+            diffuseColor.rgb *= 1.0 + uFinish.y * washed * (edge * 1.1 - 0.12);
           #endif`,
         );
     };
@@ -302,9 +332,11 @@ export function createMaterials() {
     floor: make({ map: textures.floor, bumpMap: textures.floorSurface, bumpScale: 0.7, roughnessMap: textures.floorSurface, roughness: 1 }, { corner: "floor" }),
     slab: make({ color: "#a9a69b" }),
     rug: make({ map: textures.rug, roughness: 1 }, { relief: { ...fabric, repeats: 4, depth: 0.003, tint: 0.7 } }),
-    sofa: make({ color: SOFA_FABRICS[0].hex, roughness: 0.9 }, { relief: fabric }),
+    sofa: make({ color: SOFA_FABRICS[0].hex, roughness: FINISHES[SOFA_FABRICS[0].id].roughness }, { cloth: SOFA_FABRICS[0].id }),
+    cover: make({ color: "#3a5284", roughness: 0.7 }),
+    pillow: make({ color: "#d3c9b5", roughness: 0.95 }, { cloth: "oat" }),
     chair: make({ color: "#cfc4af", roughness: 0.95 }, { relief: { ...fabric, repeats: 2.8, depth: 0.0042 } }),
-    cushion: make({ color: "#c98a5c", roughness: 0.92 }, { relief: fabric }),
+    cushion: make({ color: "#b8764a", roughness: 0.95 }, { cloth: "oat" }),
     linen: make({ color: "#d9d3c5", roughness: 1, side: THREE.DoubleSide }, { relief: { ...fabric, tint: 0.3 } }),
     walnut: make({ color: "#74492e", roughness: 0.48 }, { relief: wood }),
     slats: make({ color: "#7d5136", roughness: 0.5 }, { relief: { ...wood, upright: true } }),
@@ -335,10 +367,13 @@ export function createMaterials() {
   return {
     ...materials,
     reveal,
-    textures: Object.values(textures),
+    textures: [...Object.values(textures), ...cloths.values()],
+    /** Re-covers the sofa. Its colour is blended separately. */
+    coverSofa: (id: SofaId) => upholster(materials.sofa, id),
     dispose() {
       Object.values(materials).forEach((material) => material.dispose());
       Object.values(textures).forEach((texture) => texture.dispose());
+      cloths.forEach((texture) => texture.dispose());
     },
   };
 }

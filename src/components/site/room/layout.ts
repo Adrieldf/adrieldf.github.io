@@ -116,10 +116,10 @@ export const WALL_COLOURS = [
 ] as const;
 
 export const SOFA_FABRICS = [
-  { id: "blue", label: "Blue wool", hex: "#2746c4", leather: false },
-  { id: "oat", label: "Oat linen", hex: "#cfc5b2", leather: false },
-  { id: "moss", label: "Moss velvet", hex: "#56683f", leather: false },
-  { id: "tan", label: "Tan leather", hex: "#9c5f36", leather: true },
+  { id: "blue", label: "Blue wool", hex: "#5a6d8c" },
+  { id: "oat", label: "Oat linen", hex: "#c6b99f" },
+  { id: "moss", label: "Moss velvet", hex: "#6d7050" },
+  { id: "tan", label: "Tan leather", hex: "#8f5d40" },
 ] as const;
 
 export type WallId = (typeof WALL_COLOURS)[number]["id"];
