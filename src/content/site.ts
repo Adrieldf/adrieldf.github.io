@@ -41,7 +41,7 @@ export interface Game {
 
 export const profile = {
   name: "Adriel Izoton de Faci",
-  headline: "I build 3D for the web that people can pick up and move.",
+  headline: "I build interactive 3D for the web.",
   intro:
     "I’m Adriel, a senior web engineer specialising in interactive and 3D experiences. The room is real-time, so go ahead and rearrange it.",
   location: "Oshawa, Ontario",

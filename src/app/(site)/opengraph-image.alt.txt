@@ -1,1 +1,1 @@
-Adriel Izoton de Faci: I build 3D for the web that people can pick up and move. A small real-time 3D living room.
+Adriel Izoton de Faci: I build interactive 3D for the web. A small real-time 3D living room.
