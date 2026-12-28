@@ -154,10 +154,10 @@ export const experience = {
   end: { label: "Jul 2026", iso: "2026-07" },
   products: ["Spaces Flex", "Mooble"],
   body: {
-    before: "Spaces Flex and ",
+    before: "I worked on Spaces Flex and ",
     link: { label: "Mooble", href: "https://planner.mooble.com/ca/design/Draft" },
     after:
-      " let people design their dream home on the web, see it in 3D, and buy what they need from a retailer to make it real.",
+      ", which let people design their dream home on the web, see it in 3D, and buy what they need from a retailer to make it real.",
   },
   highlightsTitle: "On Spaces Flex, I:",
   highlights: [
