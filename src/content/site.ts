@@ -153,7 +153,7 @@ export const experience = {
   start: { label: "Sep 2018", iso: "2018-09" },
   end: { label: "Jul 2026", iso: "2026-07" },
   products: ["Spaces Flex", "Mooble"],
-  body: "I worked on Spaces Flex and Mooble, tools people use to plan and see a room before it exists. It’s where the living room at the top of this page comes from, although everything in it was built from scratch for this site.",
+  body: "Spaces Flex and Mooble let people design their dream home on the web, see it in 3D, and buy what they need to make it real.",
   highlightsTitle: "On Spaces Flex, I:",
   highlights: [
     "Built a new material tool that applies several materials to a single construction object.",
