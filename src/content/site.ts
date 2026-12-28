@@ -270,8 +270,7 @@ export const games: Game[] = [
 
 export const contact = {
   heading: "Tell me what you’re building.",
-  body: "Email is the quickest way to reach me. I’m in Oshawa, Ontario.",
-  todos: ["Say what you’re open to: full-time, contract, remote or on-site."],
+  body: "I’m open to full-time and contract work: remote, hybrid or on-site. I’m in Oshawa, Ontario, and email is the quickest way to reach me.",
   links: [
     { label: "LinkedIn", href: profile.linkedin },
     { label: "GitHub", href: profile.github },

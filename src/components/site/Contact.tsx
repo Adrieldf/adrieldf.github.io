@@ -1,6 +1,5 @@
 import { contact, profile } from "@/content/site";
 import { OutLink } from "./OutLink";
-import { Todos } from "./Todos";
 
 export function Contact() {
   return (
@@ -17,7 +16,6 @@ export function Contact() {
           </li>
         ))}
       </ul>
-      <Todos items={contact.todos} />
     </section>
   );
 }
