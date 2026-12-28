@@ -228,7 +228,7 @@ export interface Measurement {
 
 /** Filled in from real runs against the exported build. */
 export const measurements: { note: string; items: Measurement[] } = {
-  note: "Measured on the finished build, served locally. All but the last are the median of five first-visit Lighthouse runs, simulating a mid-range phone on slow 4G.",
+  note: "Measured on the finished build, served locally. All but the last are the median of seven first-visit Lighthouse runs, simulating a mid-range phone on slow 4G.",
   items: [
     { label: "Performance", value: "95 / 100" },
     { label: "Accessibility", value: "100 / 100" },
