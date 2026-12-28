@@ -1,6 +1,5 @@
 import { aiWorkflow, measurements, profile } from "@/content/site";
 import { OutLink } from "./OutLink";
-import { Todos } from "./Todos";
 
 export function Process() {
   const { made } = aiWorkflow;
@@ -13,7 +12,6 @@ export function Process() {
             {paragraph}
           </p>
         ))}
-        <Todos items={aiWorkflow.todos} />
         <details className="made">
           <summary>{made.summary}</summary>
           <p>{made.intro}</p>

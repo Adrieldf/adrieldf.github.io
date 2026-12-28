@@ -159,7 +159,6 @@ export const aiWorkflow = {
     "I use AI as part of how I engineer, much as I’d use any strong tool. It’s good at first drafts, repetitive changes and exploring options quickly.",
     "The parts that make software hold up stay with me: the architecture, the review and the quality bar. If it ships under my name, I own it.",
   ],
-  todos: ["Confirm this describes your workflow, and add one concrete example if you have one."],
   made: {
     summary: "How this page was made",
     intro:
