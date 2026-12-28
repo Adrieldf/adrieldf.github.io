@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/immutability --
    Scenes, materials, cameras and uniforms are Three.js objects changed inside the render loop, not React state. */
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type RefObject } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Theme } from "../hooks";
@@ -22,11 +22,9 @@ import {
   Walls,
 } from "./furniture";
 import {
-  FIXED,
   GRID,
   HOME_VIEW,
   PIECES,
-  PIECE_IDS,
   ROOM,
   SOFA_FABRICS,
   TV,
@@ -38,7 +36,7 @@ import {
   type WallId,
 } from "./layout";
 import { captureEnvironment } from "./environment";
-import { createMaterials } from "./materials";
+import { createMaterials, type RoomMaterials } from "./materials";
 import { Drop, UNOCCLUDED, type IntroClock } from "./shapes";
 
 /** Loaded on its own, because phones never use it. */
@@ -187,17 +185,25 @@ function useScreenMaterial({ video, still, lite, reducedMotion }: Pick<RoomScene
   return material;
 }
 
+/** Where each piece is on screen right now, partway through a glide. Lights follow these. */
+type Places = Record<PieceId, THREE.Vector3>;
+const startPlaces = (): Places => {
+  const at = (id: PieceId) => new THREE.Vector3(PIECES[id].start[0], 0, PIECES[id].start[1]);
+  return { sofa: at("sofa"), armchair: at("armchair"), table: at("table"), media: at("media"), shelf: at("shelf"), lamp: at("lamp"), plant: at("plant") };
+};
+
 interface PieceProps {
   id: PieceId;
   props: RoomSceneProps;
   clock: IntroClock;
+  places: RefObject<Places>;
   children: React.ReactNode;
 }
 
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 /** A piece of furniture that can be picked up. It follows the grid, not the pointer. */
-function Movable({ id, props, clock, children }: PieceProps) {
+function Movable({ id, props, clock, places, children }: PieceProps) {
   const { link, spots, onSpots, onSelect, selected, arranging, reducedMotion, theme } = props;
   const group = useRef<THREE.Group>(null);
   const marker = useRef<THREE.LineSegments>(null);
@@ -223,6 +229,7 @@ function Movable({ id, props, clock, children }: PieceProps) {
     position.x = damp(position.x, x, speed, step);
     position.z = damp(position.z, z, speed, step);
     position.y = damp(position.y, held && !reducedMotion ? 0.07 : 0, speed, step);
+    places.current[id].copy(position);
     if (Math.abs(before - position.x - position.y - position.z) > 1e-5) state.gl.shadowMap.needsUpdate = true;
     marker.current.position.set(x, 0.024, z);
     marker.current.visible = clock.current > INTRO_LENGTH && (held || hovered.current || (arranging && selected === id));
@@ -315,7 +322,15 @@ function FloorGrid({ theme }: { theme: Theme }) {
 }
 
 /** Daylight through the window, or a lamp and the glow of the TV. */
-function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "theme" | "lite" | "reducedMotion"> & { clock: IntroClock }) {
+interface LightingProps extends Pick<RoomSceneProps, "theme" | "lite" | "reducedMotion"> {
+  clock: IntroClock;
+  places: RefObject<Places>;
+}
+
+/** The spot the lamp is aimed at: the middle of the seating. */
+const POOL = new THREE.Vector3(0.35, 0, 0.55);
+
+function Lighting({ theme, lite, reducedMotion, clock, places }: LightingProps) {
   const { gl, scene } = useThree();
   const sun = useRef<THREE.DirectionalLight>(null);
   const fill = useRef<THREE.DirectionalLight>(null);
@@ -364,6 +379,12 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
     shelf.current.intensity = night * arrive * 0.9;
     // Only one capture can light the scene, so swap them at the darkest point of the change.
     if (environments.current) state.scene.environment = environments.current[night > 0.5 ? "night" : "day"].texture;
+    const { lamp: lampAt, shelf: shelfAt } = places.current;
+    // Start the beam just clear of the pole, on the side it points to.
+    const angle = Math.atan2(POOL.z - lampAt.z, POOL.x - lampAt.x);
+    lamp.current.position.set(lampAt.x + Math.cos(angle) * 0.15, LAMP_HEAD_HEIGHT + lampAt.y, lampAt.z + Math.sin(angle) * 0.15);
+    pool.current.position.set(lampAt.x + Math.cos(angle) * 0.07, LAMP_HEAD_HEIGHT + 0.35 + lampAt.y, lampAt.z + Math.sin(angle) * 0.07);
+    shelf.current.position.set(shelfAt.x - 0.1, 1.5 + shelfAt.y, shelfAt.z + 0.42);
     state.scene.environmentIntensity = Math.abs(night * 2 - 1) * mix(0.6, 1.5, night);
   });
 
@@ -384,12 +405,11 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
         <orthographicCamera attach="shadow-camera" args={[-5.2, 5.2, 4.8, -4.8, 0.5, 16]} />
       </directionalLight>
       <directionalLight ref={fill} position={[5, 4, 7]} color="#f4f2ff" />
-      <pointLight ref={lamp} position={[FIXED.lamp.x + 0.1, LAMP_HEAD_HEIGHT, FIXED.lamp.z + 0.12]} color="#ffb870" decay={1.8} />
+      <pointLight ref={lamp} color="#ffb870" decay={1.8} />
       {/* The same lamp again, aimed across the room so the furniture throws shadows. */}
       <spotLight
         ref={pool}
-        position={[FIXED.lamp.x + 0.05, LAMP_HEAD_HEIGHT + 0.35, FIXED.lamp.z + 0.05]}
-        target-position={[0.35, 0, 0.55]}
+        target-position={POOL}
         color="#ffb87a"
         angle={1.02}
         penumbra={0.9}
@@ -404,7 +424,7 @@ function Lighting({ theme, lite, reducedMotion, clock }: Pick<RoomSceneProps, "t
         shadow-blurSamples={12}
       />
       <pointLight ref={glow} position={[TV.center[0], TV.center[1], TV.center[2] + 0.3]} color="#6f8bff" decay={1.9} distance={4.5} />
-      <pointLight ref={shelf} position={[FIXED.shelf.x - 0.1, 1.5, FIXED.shelf.z + 0.42]} color="#ffbd80" decay={2} distance={2.4} />
+      <pointLight ref={shelf} color="#ffbd80" decay={2} distance={2.4} />
       <mesh ref={ceiling} userData={UNOCCLUDED} position={[0, ROOM.height + 0.05, 1.7]}>
         <boxGeometry args={[ROOM.width + 0.6, 0.05, ROOM.depth + 4]} />
         <meshBasicMaterial colorWrite={false} depthWrite={false} />
@@ -417,12 +437,24 @@ const moon = new THREE.Color("#7f9bff");
 const lit = new THREE.Color("#ffffff");
 const off = new THREE.Color("#0b0d10");
 
+/** What stands on the floor, when it drops in, and in which build stage it is created. */
+const FURNITURE: { id: PieceId; Piece: ComponentType<{ m: RoomMaterials }>; delay: number; built: number }[] = [
+  { id: "sofa", Piece: Sofa, delay: 0.6, built: 2 },
+  { id: "media", Piece: MediaUnit, delay: 0.75, built: 3 },
+  { id: "shelf", Piece: Bookshelf, delay: 0.85, built: 3 },
+  { id: "lamp", Piece: FloorLamp, delay: 1.05, built: 4 },
+  { id: "plant", Piece: Plant, delay: 1.15, built: 4 },
+  { id: "armchair", Piece: Armchair, delay: 1.05, built: 5 },
+  { id: "table", Piece: CoffeeTable, delay: 1.2, built: 5 },
+];
+
 function Room(props: RoomSceneProps & { onCompiled: () => void }) {
   const { onCompiled } = props;
   const { link, theme, wall, sofa, spots, arranging, selected, active, reducedMotion, lite, onReady, onSettled } = props;
   const materials = useMemo(() => createMaterials(), []);
   const screen = useScreenMaterial(props);
   const clock = useRef(reducedMotion ? 99 : 0);
+  const places = useRef(startPlaces());
   const walls = useRef<THREE.Group>(null);
   const told = useRef({ ready: false, settled: false });
   const pace = useRef({ frames: 0, time: 0 });
@@ -522,7 +554,7 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
   return (
     <>
       <CameraRig link={link} reducedMotion={reducedMotion} />
-      <Lighting theme={theme} lite={lite} reducedMotion={reducedMotion} clock={clock} />
+      <Lighting theme={theme} lite={lite} reducedMotion={reducedMotion} clock={clock} places={places} />
       {stage >= 1 && (
         <>
           <Floor m={materials} />
@@ -538,44 +570,23 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
           </Drop>
           <Drop clock={clock} delay={0.6}>
             <Curtains m={materials} />
-            <Sofa m={materials} />
           </Drop>
         </>
       )}
       {stage >= 3 && (
-        <>
-          <Drop clock={clock} delay={0.75}>
-            <MediaUnit m={materials} />
-          </Drop>
-          <Drop clock={clock} delay={0.85}>
-            <Bookshelf m={materials} />
-          </Drop>
-          <Drop clock={clock} delay={0.95}>
-            <Television m={materials} screen={screen} />
-            <WallArt m={materials} />
-          </Drop>
-        </>
+        <Drop clock={clock} delay={0.95}>
+          <Television m={materials} screen={screen} />
+          <WallArt m={materials} />
+        </Drop>
       )}
-      {stage >= 4 && (
-        <>
-          <Drop clock={clock} delay={1.05}>
-            <FloorLamp m={materials} />
+      {FURNITURE.map(({ id, Piece, delay, built: after }) =>
+        stage >= after ? (
+          <Drop key={id} clock={clock} delay={delay}>
+            <Movable id={id} props={props} clock={clock} places={places}>
+              <Piece m={materials} />
+            </Movable>
           </Drop>
-          <Drop clock={clock} delay={1.15}>
-            <Plant m={materials} />
-          </Drop>
-        </>
-      )}
-      {stage >= 5 && (
-        <>
-          {PIECE_IDS.map((id, index) => (
-            <Drop key={id} clock={clock} delay={1.05 + index * 0.15}>
-              <Movable id={id} props={props} clock={clock}>
-                {id === "armchair" ? <Armchair m={materials} /> : <CoffeeTable m={materials} />}
-              </Movable>
-            </Drop>
-          ))}
-        </>
+        ) : null,
       )}
       {occlusion && (
         <Suspense fallback={null}>

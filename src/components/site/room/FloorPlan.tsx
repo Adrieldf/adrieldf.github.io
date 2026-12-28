@@ -1,4 +1,4 @@
-import { FIXED, HOME_VIEW, PIECES, ROOM, WINDOW, type Vec3 } from "./layout";
+import { HOME_VIEW, PIECES, ROOM, WINDOW, footprint, type Vec3 } from "./layout";
 
 const VIEW_HEIGHT = 1000;
 const VIEW_WIDTH = VIEW_HEIGHT * HOME_VIEW.aspect;
@@ -52,7 +52,7 @@ export function FloorPlan() {
   const w = ROOM.width / 2;
   const d = ROOM.depth / 2;
   const t = ROOM.wall;
-  const { sofa } = FIXED;
+  const [sofa, lamp, plant] = [footprint("sofa"), footprint("lamp"), footprint("plant")];
   const [chairX, chairZ] = PIECES.armchair.start;
   const [tableX, tableZ] = PIECES.table.start;
   const gap = 0.32;
@@ -69,10 +69,10 @@ export function FloorPlan() {
     segment(sofa.x - sofa.halfX + 0.25, sofa.z - sofa.halfZ + 0.18, sofa.x - sofa.halfX + 0.25, sofa.z + sofa.halfZ - 0.18),
     segment(sofa.x - sofa.halfX, sofa.z - sofa.halfZ + 0.18, sofa.x + sofa.halfX, sofa.z - sofa.halfZ + 0.18),
     segment(sofa.x - sofa.halfX, sofa.z + sofa.halfZ - 0.18, sofa.x + sofa.halfX, sofa.z + sofa.halfZ - 0.18),
-    around(FIXED.media),
-    around(FIXED.shelf),
-    circle(FIXED.lamp.x, FIXED.lamp.z, FIXED.lamp.halfX),
-    circle(FIXED.plant.x, FIXED.plant.z, FIXED.plant.halfX),
+    around(footprint("media")),
+    around(footprint("shelf")),
+    circle(lamp.x, lamp.z, lamp.halfX),
+    circle(plant.x, plant.z, plant.halfX),
     circle(tableX, tableZ, PIECES.table.halfX),
     turnedSquare(chairX, chairZ, 0.38, -2.3),
   ];

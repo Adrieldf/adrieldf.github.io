@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { CarvedGlobe, PampasVase, RubiksCube } from "./ornaments";
-import { FIXED, ROOM, TV, WINDOW } from "./layout";
+import { ROOM, TV, WINDOW } from "./layout";
 import { createRandom, type RoomMaterials } from "./materials";
 import { Box, Instances, OCCLUDER, Pad, UNOCCLUDED, type Placement } from "./shapes";
 
@@ -152,7 +152,7 @@ const sofaLegs: Placement[] = [-1, 1].flatMap((a) =>
 
 export function Sofa({ m }: PartProps) {
   return (
-    <group position={[FIXED.sofa.x, 0, FIXED.sofa.z]}>
+    <group>
       <Contact m={m} size={[0.95, 2.25]} />
       <Instances items={sofaLegs} material={m.walnut}>
         <cylinderGeometry args={[0.024, 0.017, 0.12, 12]} />
@@ -221,9 +221,8 @@ export function CoffeeTable({ m }: PartProps) {
 }
 
 export function MediaUnit({ m }: PartProps) {
-  const { x, z } = FIXED.media;
   return (
-    <group position={[x, 0, z]}>
+    <group>
       <Contact m={m} size={[2.1, 0.5]} />
       <Box size={[2.1, 0.36, 0.42]} at={[0, 0.3, 0]} material={m.oak} />
       <Box size={[1.9, 0.12, 0.34]} at={[0, 0.06, -0.02]} material={m.metal} />
@@ -286,9 +285,8 @@ const books: Placement[] = (() => {
 })();
 
 export function Bookshelf({ m }: PartProps) {
-  const { x, z } = FIXED.shelf;
   return (
-    <group position={[x, 0, z]}>
+    <group>
       <Contact m={m} size={[0.8, 0.42]} />
       <Box size={[0.03, SHELF_HEIGHT, 0.32]} at={[-0.385, SHELF_HEIGHT / 2, 0]} material={m.oakUpright} />
       <Box size={[0.03, SHELF_HEIGHT, 0.32]} at={[0.385, SHELF_HEIGHT / 2, 0]} material={m.oakUpright} />
@@ -308,9 +306,8 @@ export function Bookshelf({ m }: PartProps) {
 export const LAMP_HEAD_HEIGHT = 1.52;
 
 export function FloorLamp({ m }: PartProps) {
-  const { x, z } = FIXED.lamp;
   return (
-    <group position={[x, 0, z]}>
+    <group>
       <mesh position={[0, 0.015, 0]} material={m.metal} castShadow>
         <cylinderGeometry args={[0.15, 0.15, 0.03, 36]} />
       </mesh>
@@ -369,9 +366,8 @@ function leafGeometry() {
 export function Plant({ m }: PartProps) {
   const leaf = useMemo(() => leafGeometry(), []);
   useEffect(() => () => leaf.dispose(), [leaf]);
-  const { x, z } = FIXED.plant;
   return (
-    <group position={[x, 0, z]}>
+    <group>
       <Contact m={m} size={[0.38, 0.38]} />
       <mesh position={[0, 0.16, 0]} material={m.ceramic} castShadow receiveShadow>
         <cylinderGeometry args={[0.19, 0.145, 0.32, 40]} />

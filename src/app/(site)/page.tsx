@@ -38,7 +38,11 @@ export default function Home() {
           copy={
             <>
               <h1>{profile.headline}</h1>
-              <p className="lead">{profile.intro}</p>
+              <p className="lead">
+                {profile.intro.before}
+                <a href={profile.intro.link.href}>{profile.intro.link.label}</a>
+                {profile.intro.after}
+              </p>
               <p className="hero-actions">
                 <a className="button" href="#work">
                   See my work

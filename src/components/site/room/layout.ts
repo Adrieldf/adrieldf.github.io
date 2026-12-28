@@ -25,7 +25,7 @@ export const TV = {
 
 export const WINDOW = { z0: -0.95, z1: 0.75, y0: 0.95, y1: 2.05 } as const;
 
-export type PieceId = "armchair" | "table";
+export type PieceId = "sofa" | "armchair" | "table" | "media" | "shelf" | "lamp" | "plant";
 export type Spot = readonly [x: number, z: number];
 export type Spots = Record<PieceId, Spot>;
 
@@ -36,45 +36,72 @@ interface Footprint {
   halfZ: number;
 }
 
-export const PIECES: Record<PieceId, { label: string; halfX: number; halfZ: number; start: Spot }> = {
+interface Piece {
+  label: string;
+  halfX: number;
+  halfZ: number;
+  start: Spot;
+  /** The part, relative to the piece's centre, that is tall enough to hide the TV. */
+  tall?: Footprint;
+}
+
+const whole = (halfX: number, halfZ: number) => ({ halfX, halfZ, tall: { x: 0, z: 0, halfX, halfZ } });
+
+/** Everything that stands on the floor. The TV and the print hang on the wall, so they stay. */
+export const PIECES: Record<PieceId, Piece> = {
+  sofa: { label: "Sofa", halfX: 0.47, halfZ: 1.12, start: [-2.05, -0.1] },
   armchair: { label: "Armchair", halfX: 0.44, halfZ: 0.44, start: [1.25, 0.75] },
   table: { label: "Coffee table", halfX: 0.42, halfZ: 0.42, start: [-0.5, 0] },
+  // Only the vase of pampas grass reaches the height of the screen.
+  media: { label: "Media unit", halfX: 1.05, halfZ: 0.22, start: [0.55, -1.95], tall: { x: -0.93, z: 0, halfX: 0.1, halfZ: 0.1 } },
+  shelf: { label: "Bookshelf", ...whole(0.4, 0.17), start: [2.13, -2.01] },
+  lamp: { label: "Lamp", ...whole(0.2, 0.2), start: [-2.15, -1.72] },
+  plant: { label: "Plant", ...whole(0.24, 0.24), start: [-2.1, 1.65] },
 };
-export const PIECE_IDS: PieceId[] = ["armchair", "table"];
-export const START_SPOTS: Spots = { armchair: PIECES.armchair.start, table: PIECES.table.start };
+export const PIECE_IDS: PieceId[] = ["sofa", "armchair", "table", "lamp", "plant", "shelf", "media"];
+export const START_SPOTS: Spots = {
+  sofa: PIECES.sofa.start,
+  armchair: PIECES.armchair.start,
+  table: PIECES.table.start,
+  media: PIECES.media.start,
+  shelf: PIECES.shelf.start,
+  lamp: PIECES.lamp.start,
+  plant: PIECES.plant.start,
+};
 
-export const FIXED: Record<"sofa" | "media" | "shelf" | "lamp" | "plant", Footprint> = {
-  sofa: { x: -2.05, z: -0.1, halfX: 0.47, halfZ: 1.12 },
-  media: { x: 0.55, z: -1.95, halfX: 1.05, halfZ: 0.22 },
-  shelf: { x: 2.13, z: -2.01, halfX: 0.4, halfZ: 0.17 },
-  lamp: { x: -2.15, z: -1.72, halfX: 0.2, halfZ: 0.2 },
-  plant: { x: -2.1, z: 1.65, halfX: 0.24, halfZ: 0.24 },
-};
+/** The camera flies through here to reach the TV, so nothing tall may stand in it. */
+const SIGHTLINE: Footprint = { x: 0.685, z: -0.65, halfX: 0.965, halfZ: 1.55 };
 
 const overlaps = (a: Footprint, b: Footprint) =>
   Math.abs(a.x - b.x) < a.halfX + b.halfX - 0.001 && Math.abs(a.z - b.z) < a.halfZ + b.halfZ - 0.001;
 
-export const snap = (value: number) => Math.round(value / GRID) * GRID;
+export const footprint = (id: PieceId, [x, z]: Spot = PIECES[id].start): Footprint => ({
+  x,
+  z,
+  halfX: PIECES[id].halfX,
+  halfZ: PIECES[id].halfZ,
+});
 
-function fits(id: PieceId, [x, z]: Spot, spots: Spots): boolean {
-  const { halfX, halfZ } = PIECES[id];
-  const piece = { x, z, halfX, halfZ };
-  if (Math.abs(x) + halfX > ROOM.width / 2 || Math.abs(z) + halfZ > ROOM.depth / 2) return false;
-  if (Object.values(FIXED).some((fixed) => overlaps(piece, fixed))) return false;
-  return PIECE_IDS.every((other) => {
-    if (other === id) return true;
-    const [ox, oz] = spots[other];
-    return !overlaps(piece, { x: ox, z: oz, halfX: PIECES[other].halfX, halfZ: PIECES[other].halfZ });
-  });
+/** Snaps to a grid laid from where the piece started, so it can always go back exactly. */
+const snap = (value: number, start: number) => start + Math.round((value - start) / GRID) * GRID;
+
+function fits(id: PieceId, spot: Spot, spots: Spots): boolean {
+  const piece = footprint(id, spot);
+  const { tall } = PIECES[id];
+  if (Math.abs(piece.x) + piece.halfX > ROOM.width / 2 || Math.abs(piece.z) + piece.halfZ > ROOM.depth / 2) return false;
+  if (tall && overlaps({ ...tall, x: piece.x + tall.x, z: piece.z + tall.z }, SIGHTLINE)) return false;
+  return PIECE_IDS.every((other) => other === id || !overlaps(piece, footprint(other, spots[other])));
 }
 
 /** Snaps to the grid and slides along obstacles. Returns the same object when nothing moves. */
 export function placePiece(spots: Spots, id: PieceId, x: number, z: number): Spots {
   const [fromX, fromZ] = spots[id];
+  const [startX, startZ] = PIECES[id].start;
+  const [toX, toZ] = [snap(x, startX), snap(z, startZ)];
   const options: Spot[] = [
-    [snap(x), snap(z)],
-    [snap(x), fromZ],
-    [fromX, snap(z)],
+    [toX, toZ],
+    [toX, fromZ],
+    [fromX, toZ],
   ];
   const spot = options.find((option) => fits(id, option, spots));
   if (!spot || (spot[0] === fromX && spot[1] === fromZ)) return spots;

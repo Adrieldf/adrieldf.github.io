@@ -6,6 +6,7 @@ import {
   PIECE_IDS,
   ROOM,
   SOFA_FABRICS,
+  START_SPOTS,
   WALL_COLOURS,
   placePiece,
   type PieceId,
@@ -137,7 +138,17 @@ export function RoomControls(props: RoomControlsProps) {
               </button>
             ))}
           </div>
-          <p className="room-hint">Drag a piece, or use the arrows.</p>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              onSpots(START_SPOTS);
+              setMessage("Everything is back where it started.");
+            }}
+          >
+            Put back
+          </button>
+          <p className="room-hint">Drag a piece, or use the arrows. Tall pieces stay clear of the TV.</p>
         </div>
       )}
       <p className="visually-hidden" role="status">

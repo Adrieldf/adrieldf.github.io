@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FIXED, ROOM, TV } from "./layout";
+import { PIECES, ROOM, TV } from "./layout";
 import type { Theme } from "../hooks";
 
 type Vector = [number, number, number];
@@ -15,6 +15,7 @@ const emitter = (colour: string, strength: number, side: THREE.Side = THREE.Doub
 function lightStage(theme: Theme) {
   const scene = new THREE.Scene();
   const day = theme === "day";
+  const [lampX, lampZ] = PIECES.lamp.start;
   // Faces in order: right, left, ceiling, floor, front, back.
   const faces = day
     ? [emitter("#eef2ff", 0.9), emitter("#d9d6cf", 0.5), emitter("#e6eeff", 1.5), emitter("#b98455", 0.45), emitter("#f3f1ec", 0.8), emitter("#efe6d8", 0.75)]
@@ -33,8 +34,8 @@ function lightStage(theme: Theme) {
     panel(1, 1, [-2.4, 3.3, 0.9], emitter("#ffe6c2", 26));
   } else {
     panel(1.6, 1.3, [-ROOM.width / 2, 1.5, 0], emitter("#7f9bff", 0.7));
-    panel(0.5, 0.5, [FIXED.lamp.x, 1.6, FIXED.lamp.z], emitter("#ffad62", 26));
-    panel(1.8, 1.8, [FIXED.lamp.x - 0.2, 1.6, FIXED.lamp.z - 0.3], emitter("#c9803f", 1.1));
+    panel(0.5, 0.5, [lampX, 1.6, lampZ], emitter("#ffad62", 26));
+    panel(1.8, 1.8, [lampX - 0.2, 1.6, lampZ - 0.3], emitter("#c9803f", 1.1));
     panel(TV.width, TV.height, TV.center as Vector, emitter("#6f8bff", 2.4));
     panel(3, 1.6, [2.4, 2.6, 2.6], emitter("#7d92d6", 0.35));
   }

@@ -467,10 +467,13 @@ button {
 }
 
 .pieces {
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  min-width: 0;
 }
 
 .pieces span {
+  white-space: nowrap;
   border-bottom: 2px solid transparent;
 }
 

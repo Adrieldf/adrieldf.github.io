@@ -42,8 +42,12 @@ export interface Game {
 export const profile = {
   name: "Adriel Izoton de Faci",
   headline: "I build interactive 3D for the web.",
-  intro:
-    "I’m Adriel, a senior web engineer working with React, TypeScript and Three.js. The room is real-time, so go ahead and rearrange it.",
+  /** The middle part links to the section that backs it up. */
+  intro: {
+    before: "I’m Adriel, a senior web engineer working with React, Three.js and ",
+    link: { label: "AI coding agents", href: "#process" },
+    after: ". This room is real-time, so go ahead and rearrange it.",
+  },
   location: "Oshawa, Ontario",
   url: "https://adrieldf.github.io",
   email: "adriel.idf@gmail.com",
