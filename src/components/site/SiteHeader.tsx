@@ -10,7 +10,7 @@ const sections = [
 
 export function SiteHeader() {
   return (
-    <header className="site-header">
+    <header id="top" className="site-header">
       <a className="site-name" href="#main">
         {profile.name}
       </a>
