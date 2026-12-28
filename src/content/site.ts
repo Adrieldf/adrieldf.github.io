@@ -138,18 +138,18 @@ export const practicalTool = {
   ] satisfies Link[],
 } as const;
 
-/** `dates` as shown, for example "Mar 2015 to Aug 2018". */
 export interface Role {
   title: string;
   company: string;
   dates: string;
+  what: string;
 }
 
 export const experience = {
   lead: "I’ve been writing software for more than ten years. For nearly eight of them I worked on 3D interior-design software that runs in the browser.",
   company: "Cyncly",
   role: "Senior Web Developer",
-  roleNote: "most recent role",
+  roleNote: "senior since June 2022",
   start: { label: "Sep 2018", iso: "2018-09" },
   end: { label: "Jul 2026", iso: "2026-07" },
   products: ["Spaces Flex", "Mooble"],
@@ -157,14 +157,36 @@ export const experience = {
   highlightsTitle: "On Spaces Flex, I:",
   highlights: [
     "Built a new material tool that applies several materials to a single construction object.",
-    "Broke up the largest legacy component of the 3D workbox into a modular design.",
-    "Brought unit testing to that legacy 3D code to improve its quality.",
+    "Broke up the largest legacy component of the 3D engine into a modular design.",
+    "Brought unit testing to that legacy engine code to improve its quality.",
   ],
-  /** Newest first. The list stays hidden while it is empty. */
-  earlier: [] as Role[],
-  todos: [
-    "Earlier Cyncly titles with their dates, and each job before September 2018 (company, title, dates).",
-  ],
+  /** Newest first. */
+  earlier: [
+    {
+      title: "Web Developer",
+      company: "Cyncly",
+      dates: "Aug 2020 to Jun 2022",
+      what: "Moved into the 3D engine, and helped build the new React interface.",
+    },
+    {
+      title: "Junior Web Developer",
+      company: "Cyncly",
+      dates: "Sep 2018 to Aug 2020",
+      what: "Full-stack features in C# and TypeScript, plus custom tools for the other developers.",
+    },
+    {
+      title: "Junior ASP.NET Developer",
+      company: "TCS Sistemas",
+      dates: "Dec 2016 to Sep 2018",
+      what: "CRM features and bank integrations for a union management platform.",
+    },
+    {
+      title: "Programming Intern",
+      company: "TCS Sistemas",
+      dates: "Jun 2016 to Dec 2016",
+      what: "Features, bug fixes and database work in C# and ASP.NET.",
+    },
+  ] satisfies Role[],
 } as const;
 
 export const aiWorkflow = {

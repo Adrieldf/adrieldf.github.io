@@ -713,6 +713,10 @@ button {
   border-top: 1.5px solid var(--rule);
 }
 
+.earlier-what {
+  flex-basis: 100%;
+}
+
 .made {
   margin-top: 1rem;
   border-block: 1.5px solid var(--ink);
@@ -866,17 +870,13 @@ button {
   stroke-width: 3;
 }
 
-.todos {
-  display: grid;
-  gap: 0.4rem;
-  padding: 0.9rem 1.1rem;
-  border: 2px dashed #c2410c;
-  font-size: 0.94em;
-}
-
 /* Layouts */
 
 @media (max-width: 719px) {
+  .earlier li {
+    display: block;
+  }
+
   .site-header {
     flex-wrap: wrap;
     padding-top: 0.7rem;

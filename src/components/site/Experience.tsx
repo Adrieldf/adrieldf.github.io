@@ -1,6 +1,5 @@
 import { experience } from "@/content/site";
 import { Reveal } from "./Reveal";
-import { Todos } from "./Todos";
 
 export function Experience() {
   const { start, end } = experience;
@@ -31,22 +30,18 @@ export function Experience() {
             ))}
           </ul>
         </Reveal>
-        {experience.earlier.length > 0 && (
-          <>
-            <h3 className="earlier-title">Earlier roles</h3>
-            <ul className="earlier">
-              {experience.earlier.map((role) => (
-                <li key={`${role.company} ${role.title}`}>
-                  <span>
-                    <strong>{role.title}</strong>, {role.company}
-                  </span>
-                  <span className="stack">{role.dates}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <Todos items={experience.todos} />
+        <h3 className="earlier-title">Earlier roles</h3>
+        <ul className="earlier">
+          {experience.earlier.map((role) => (
+            <li key={role.dates}>
+              <p>
+                <strong>{role.title}</strong>, {role.company}
+              </p>
+              <p className="stack">{role.dates}</p>
+              <p className="earlier-what">{role.what}</p>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
