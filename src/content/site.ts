@@ -160,6 +160,8 @@ export const experience = {
     "Broke up the largest legacy component of the 3D engine into a modular design.",
     "Brought unit testing to that legacy engine code to improve its quality.",
   ],
+  mentoring: "I also mentored more than 40 developers across international teams, through code reviews and technical workshops.",
+  education: { title: "Post-Graduate Diploma in Game Design", school: "Unyleya", dates: "2022" },
   /** Newest first. */
   earlier: [
     {

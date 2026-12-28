@@ -2,7 +2,7 @@ import { experience } from "@/content/site";
 import { Reveal } from "./Reveal";
 
 export function Experience() {
-  const { start, end } = experience;
+  const { start, end, education } = experience;
   return (
     <section id="experience" className="band experience" aria-labelledby="experience-title">
       <h2 id="experience-title">Experience</h2>
@@ -29,6 +29,7 @@ export function Experience() {
               <li key={item}>{item}</li>
             ))}
           </ul>
+          <p>{experience.mentoring}</p>
         </Reveal>
         <h3 className="earlier-title">Earlier roles</h3>
         <ul className="earlier">
@@ -41,6 +42,15 @@ export function Experience() {
               <p className="earlier-what">{role.what}</p>
             </li>
           ))}
+        </ul>
+        <h3 className="earlier-title">Education</h3>
+        <ul className="earlier">
+          <li>
+            <p>
+              <strong>{education.title}</strong>, {education.school}
+            </p>
+            <p className="stack">{education.dates}</p>
+          </li>
         </ul>
       </div>
     </section>
