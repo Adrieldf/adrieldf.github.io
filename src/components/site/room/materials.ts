@@ -205,15 +205,22 @@ export function createMaterials() {
   const wood = { map: textures.grain, repeats: 1.5, depth: 0.0005, tint: 0.42 };
 
   // Woven the first time each is chosen, so only the visible fabrics cost any time.
-  const cloths = new Map<SofaId, THREE.Texture>();
+  const cloths = new Map<SofaId, Promise<THREE.Texture>>();
+  const covering: (() => Promise<void>)[] = [];
+  let disposed = false;
   const clothFor = (id: SofaId) => {
     const cloth = cloths.get(id) ?? weaveCloth(id);
     cloths.set(id, cloth);
     return cloth;
   };
-  const upholster = (material: THREE.Material, id: SofaId) => {
+  /** Swaps the cloth once it is woven, unless another was picked in the meantime. */
+  const upholster = async (material: THREE.Material, id: SofaId) => {
+    material.userData.cloth = id;
+    const texture = await clothFor(id);
+    if (disposed) return texture.dispose();
+    if (material.userData.cloth !== id) return;
     const { repeats, depth, tone, folds, sheen } = FINISHES[id];
-    material.userData.relief.value = clothFor(id);
+    material.userData.relief.value = texture;
     material.userData.size.value.set(repeats, depth, tone);
     material.userData.finish.value.set(folds, sheen);
   };
@@ -230,7 +237,7 @@ export function createMaterials() {
     if (cloth) {
       material.defines = { ...material.defines, RELIEF: "", CLOTH: "" };
       material.userData = { relief: uniforms.uRelief, size: uniforms.uReliefSize, finish: uniforms.uFinish };
-      upholster(material, cloth);
+      covering.push(() => upholster(material, material.userData.cloth ?? cloth));
     }
     if (relief) material.defines = { ...material.defines, RELIEF: "", ...(relief.upright && { UPRIGHT: "" }) };
     material.onBeforeCompile = (shader) => {
@@ -367,13 +374,19 @@ export function createMaterials() {
   return {
     ...materials,
     reveal,
-    textures: [...Object.values(textures), ...cloths.values()],
+    textures: Object.values(textures),
+    /** Weaves the first fabrics. Call once the page is ready for the work. */
+    async weaveFirst() {
+      for (const next of covering) await next();
+      return Promise.all(cloths.values());
+    },
     /** Re-covers the sofa. Its colour is blended separately. */
     coverSofa: (id: SofaId) => upholster(materials.sofa, id),
     dispose() {
+      disposed = true;
       Object.values(materials).forEach((material) => material.dispose());
       Object.values(textures).forEach((texture) => texture.dispose());
-      cloths.forEach((texture) => texture.dispose());
+      cloths.forEach((cloth) => cloth.then((texture) => texture.dispose()));
     },
   };
 }

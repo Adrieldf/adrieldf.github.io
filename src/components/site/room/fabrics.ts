@@ -105,17 +105,27 @@ function leather(): Cloth {
 
 const CLOTHS: Record<SofaId, () => Cloth> = { blue: wool, oat: linen, moss: velvet, tan: leather };
 
-export function weaveCloth(id: SofaId) {
+/** Rows painted before handing the thread back. */
+const ROWS = 16;
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve));
+
+/** Weaves a few rows at a time, so the page stays responsive while it works. */
+export async function weaveCloth(id: SofaId) {
   const cloth = CLOTHS[id]();
   const wide = softNoise(4, 23);
   const tight = softNoise(9, 29, 7);
   const noise = createRandom(11);
   const data = new Uint8ClampedArray(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) {
+    if (y % ROWS === 0) await pause();
     for (let x = 0; x < SIZE; x++) {
       const [u, v] = [x / SIZE, y / SIZE];
       const [height, tone] = cloth(u, v, noise);
-      data.set([height * 255, tone * 255, (wide(u, v) * 0.7 + tight(u, v) * 0.3) * 255, 255], (y * SIZE + x) * 4);
+      const at = (y * SIZE + x) * 4;
+      data[at] = height * 255;
+      data[at + 1] = tone * 255;
+      data[at + 2] = (wide(u, v) * 0.7 + tight(u, v) * 0.3) * 255;
+      data[at + 3] = 255;
     }
   }
   const texture = new THREE.DataTexture(data, SIZE, SIZE);

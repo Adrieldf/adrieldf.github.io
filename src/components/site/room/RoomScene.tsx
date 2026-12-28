@@ -473,7 +473,13 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
   }, [wall, sofa]);
 
   useEffect(() => () => materials.dispose(), [materials]);
-  useEffect(() => materials.coverSofa(sofa), [materials, sofa]);
+  // The first fabric is woven while the room is prepared, and later ones when they are picked.
+  const covered = useRef(sofa);
+  useEffect(() => {
+    if (covered.current === sofa) return;
+    covered.current = sofa;
+    materials.coverSofa(sofa).then(() => invalidate());
+  }, [materials, sofa, invalidate]);
 
   const [stage, setStage] = useState(0);
   const built = stage === BUILD_STAGES;
@@ -491,7 +497,8 @@ function Room(props: RoomSceneProps & { onCompiled: () => void }) {
     const prepare = async () => {
       await gl.compileAsync(scene, camera).catch(() => undefined);
       // One texture upload per task keeps the page responsive in between.
-      for (const texture of materials.textures) {
+      const cloths = await materials.weaveFirst();
+      for (const texture of [...materials.textures, ...cloths]) {
         await new Promise((resolve) => setTimeout(resolve));
         if (!live) return;
         gl.initTexture(texture);
