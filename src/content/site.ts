@@ -43,7 +43,7 @@ export const profile = {
   name: "Adriel Izoton de Faci",
   headline: "I build interactive 3D for the web.",
   intro:
-    "I’m Adriel, a senior web engineer specialising in interactive and 3D experiences. The room is real-time, so go ahead and rearrange it.",
+    "I’m Adriel, a senior web engineer working with React, TypeScript and Three.js. The room is real-time, so go ahead and rearrange it.",
   location: "Oshawa, Ontario",
   url: "https://adrieldf.github.io",
   email: "adriel.idf@gmail.com",
