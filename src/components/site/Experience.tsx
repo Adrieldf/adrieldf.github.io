@@ -45,12 +45,14 @@ export function Experience() {
         </ul>
         <h3 className="earlier-title">Education</h3>
         <ul className="earlier">
-          <li>
-            <p>
-              <strong>{education.title}</strong>, {education.school}
-            </p>
-            <p className="stack">{education.dates}</p>
-          </li>
+          {education.map((item) => (
+            <li key={item.title}>
+              <p>
+                <strong>{item.title}</strong>, {item.school}
+              </p>
+              <p className="stack">{item.dates}</p>
+            </li>
+          ))}
         </ul>
       </div>
     </section>

@@ -161,7 +161,15 @@ export const experience = {
     "Brought unit testing to that legacy engine code to improve its quality.",
   ],
   mentoring: "I also mentored more than 40 developers across international teams, through code reviews and technical workshops.",
-  education: { title: "Post-Graduate Diploma in Game Design", school: "Unyleya", dates: "2022" },
+  /** Newest first. */
+  education: [
+    { title: "Post-Graduate Diploma in Game Design", school: "Unyleya", dates: "2022" },
+    {
+      title: "Diploma in System Analysis and Development",
+      school: "University of Caxias do Sul (UCS)",
+      dates: "2015 to 2021",
+    },
+  ],
   /** Newest first. */
   earlier: [
     {

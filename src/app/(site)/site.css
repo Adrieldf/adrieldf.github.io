@@ -705,16 +705,16 @@ button {
 }
 
 .earlier li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
   gap: 0.1rem 1.5rem;
   padding-block: 0.7rem;
   border-top: 1.5px solid var(--rule);
 }
 
 .earlier-what {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 .made {
