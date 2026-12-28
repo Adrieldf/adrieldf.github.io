@@ -138,6 +138,13 @@ export const practicalTool = {
   ] satisfies Link[],
 } as const;
 
+/** `dates` as shown, for example "Mar 2015 to Aug 2018". */
+export interface Role {
+  title: string;
+  company: string;
+  dates: string;
+}
+
 export const experience = {
   lead: "I’ve been writing software for more than ten years. For nearly eight of them I worked on 3D interior-design software that runs in the browser.",
   company: "Cyncly",
@@ -145,12 +152,18 @@ export const experience = {
   roleNote: "most recent role",
   start: { label: "Sep 2018", iso: "2018-09" },
   end: { label: "Jul 2026", iso: "2026-07" },
-  products: ["Ideal Spaces", "Mooble"],
-  body: "I worked on Ideal Spaces and Mooble, tools people use to plan and see a room before it exists. It’s where the living room at the top of this page comes from, although everything in it was built from scratch for this site.",
+  products: ["Spaces Flex", "Mooble"],
+  body: "I worked on Spaces Flex and Mooble, tools people use to plan and see a room before it exists. It’s where the living room at the top of this page comes from, although everything in it was built from scratch for this site.",
+  highlightsTitle: "On Spaces Flex, I:",
+  highlights: [
+    "Built a new material tool that applies several materials to a single construction object.",
+    "Broke up the largest legacy component of the 3D workbox into a modular design.",
+    "Brought unit testing to that legacy 3D code to improve its quality.",
+  ],
+  /** Newest first. The list stays hidden while it is empty. */
+  earlier: [] as Role[],
   todos: [
-    "Cyncly: 2 or 3 specific achievements on Ideal Spaces and Mooble (what you built, what changed because of it).",
-    "Cyncly: earlier job titles and dates, if you want the progression shown.",
-    "Roles before September 2018, to back up “more than ten years”.",
+    "Earlier Cyncly titles with their dates, and each job before September 2018 (company, title, dates).",
   ],
 } as const;
 

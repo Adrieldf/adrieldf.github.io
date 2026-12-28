@@ -682,6 +682,37 @@ button {
   transform-origin: left;
 }
 
+.highlights {
+  display: grid;
+  gap: 0.45rem;
+  max-width: 42rem;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+.highlights li::marker {
+  color: var(--accent);
+}
+
+.earlier-title {
+  margin-top: 2.5rem;
+}
+
+.earlier {
+  margin-top: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.earlier li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 1.5rem;
+  padding-block: 0.7rem;
+  border-top: 1.5px solid var(--rule);
+}
+
 .made {
   margin-top: 1rem;
   border-block: 1.5px solid var(--ink);

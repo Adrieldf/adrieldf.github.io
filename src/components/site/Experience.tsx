@@ -24,7 +24,28 @@ export function Experience() {
             {experience.products.join(" and ")} ({experience.roleNote})
           </p>
           <p>{experience.body}</p>
+          <p id="highlights">{experience.highlightsTitle}</p>
+          <ul className="highlights" aria-labelledby="highlights">
+            {experience.highlights.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
         </Reveal>
+        {experience.earlier.length > 0 && (
+          <>
+            <h3 className="earlier-title">Earlier roles</h3>
+            <ul className="earlier">
+              {experience.earlier.map((role) => (
+                <li key={`${role.company} ${role.title}`}>
+                  <span>
+                    <strong>{role.title}</strong>, {role.company}
+                  </span>
+                  <span className="stack">{role.dates}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <Todos items={experience.todos} />
       </div>
     </section>
