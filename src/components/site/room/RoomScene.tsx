@@ -340,7 +340,7 @@ function Lighting({ theme, lite, reducedMotion, clock, places }: LightingProps) 
   const lamp = useRef<THREE.PointLight>(null);
   const pool = useRef<THREE.SpotLight>(null);
   const shelf = useRef<THREE.PointLight>(null);
-  const ceiling = useRef<THREE.Mesh>(null);
+  const outside = useRef<THREE.Group>(null);
   const glow = useRef<THREE.PointLight>(null);
   const blend = useRef(theme === "night" ? 1 : 0);
   const environments = useRef<Record<Theme, THREE.WebGLRenderTarget> | null>(null);
@@ -361,14 +361,14 @@ function Lighting({ theme, lite, reducedMotion, clock, places }: LightingProps) 
 
   useFrame((state, delta) => {
     if (!sun.current || !fill.current || !sky.current || !lamp.current || !glow.current) return;
-    if (!pool.current || !shelf.current || !ceiling.current) return;
+    if (!pool.current || !shelf.current || !outside.current) return;
     blend.current = damp(blend.current, theme === "night" ? 1 : 0, reducedMotion ? 1000 : 4, Math.min(delta, 0.05));
     const night = blend.current;
     const arrive = THREE.MathUtils.smoothstep(clock.current, 1.5, INTRO_LENGTH);
-    // Day pours in over the cut walls. At night an unseen ceiling lets the moon in by the window only.
+    // Day pours in over the cut walls. At night the unseen rest of the house lets the moon in by the window only.
     const roofed = night > 0.5;
-    if (ceiling.current.castShadow !== roofed) {
-      ceiling.current.castShadow = roofed;
+    if (outside.current.visible !== roofed) {
+      outside.current.visible = roofed;
       state.gl.shadowMap.needsUpdate = true;
     }
     sun.current.intensity = mix(4.6, 5, night) * mix(0.25, 1, arrive);
@@ -427,10 +427,17 @@ function Lighting({ theme, lite, reducedMotion, clock, places }: LightingProps) 
       />
       <pointLight ref={glow} position={[TV.center[0], TV.center[1], TV.center[2] + 0.3]} color="#6f8bff" decay={1.9} distance={4.5} />
       <pointLight ref={shelf} color="#ffbd80" decay={2} distance={2.4} />
-      <mesh ref={ceiling} userData={UNOCCLUDED} position={[0, ROOM.height + 0.05, 1.7]}>
-        <boxGeometry args={[ROOM.width + 0.6, 0.05, ROOM.depth + 4]} />
-        <meshBasicMaterial colorWrite={false} depthWrite={false} />
-      </mesh>
+      {/* A ceiling, and the window wall carried on past where the room is cut open. They only cast shadows. */}
+      <group ref={outside}>
+        <mesh userData={UNOCCLUDED} position={[0, ROOM.height + 0.05, 1.7]} castShadow>
+          <boxGeometry args={[ROOM.width + 0.6, 0.05, ROOM.depth + 4]} />
+          <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        </mesh>
+        <mesh userData={UNOCCLUDED} position={[-(ROOM.width + ROOM.wall) / 2, ROOM.height / 2, ROOM.depth / 2 + 1.85]} castShadow>
+          <boxGeometry args={[ROOM.wall, ROOM.height + 0.1, 3.7]} />
+          <meshBasicMaterial colorWrite={false} depthWrite={false} />
+        </mesh>
+      </group>
     </>
   );
 }
